@@ -4,6 +4,8 @@ Use a named Conda environment from the repository root. For a new environment ru
 
 Install tracked hooks in this clone with `git config --local core.hooksPath .githooks`. Pre-commit runs repository-wide lint, format and structural checks. Pre-push additionally runs strict typing and all tests. Both use the same Conda environment as CI.
 
+The shared gate checks for installed Chekad metadata before setting the source import path. Full checks also validate GitHub workflows with the Conda-pinned actionlint.
+
 ```bash
 scripts/environment.sh scripts/quality.sh full
 PYTHONPATH=src scripts/environment.sh python -m pytest

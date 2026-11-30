@@ -11,18 +11,29 @@ git rev-list --first-parent origin/master | awk -v commit="$commit" '$0 == commi
 read -r first second extra <<< "$(git show -s --format=%P "$commit")"
 [[ -n "$first" && -n "$second" && -z "$extra" ]] || fail "Release commit must have exactly two parents"
 repository=${GITHUB_REPOSITORY:?}
-pull=$(gh api --paginate "repos/$repository/commits/$commit/pulls?per_page=100" | jq -ers \
+release=$(gh api --paginate "repos/$repository/commits/$commit/pulls?per_page=100" | jq -ers \
     --arg repo "$repository" --arg branch "release/$version" --arg commit "$commit" --arg head "$second" '
     [ .[][] | select(.merged_at != null and .merge_commit_sha == $commit and .base.ref == "master"
          and .base.repo.full_name == $repo and .head.repo.full_name == $repo
          and .head.ref == $branch and .head.sha == $head) ]
-    | if length == 1 then .[0].number else error("No matching merged release PR") end')
-gh api --paginate "repos/$repository/pulls/$pull/reviews?per_page=100" | jq -es --arg head "$second" '
-    [ .[][] | select(.state != "COMMENTED" and .state != "PENDING") ]
+    | if length == 1 and .[0].user.id != null then .[0] | [.number, .user.id] | @tsv else error("No matching merged release PR") end')
+read -r pull author_id <<< "$release"
+candidates=$(gh api --paginate "repos/$repository/pulls/$pull/reviews?per_page=100" | jq -rs \
+    --arg head "$second" --argjson author "$author_id" '
+    [ .[][] | select(.state != "COMMENTED" and .state != "PENDING" and .user.type == "User"
+         and .user.id != $author) ]
     | group_by(.user.id)
-    | any(.[] | last; .state == "APPROVED" and .commit_id == $head
-         and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))' \
-    >/dev/null
+    | .[] | last
+    | select(.state == "APPROVED" and .commit_id == $head)
+    | .user.login')
+approved=false
+while IFS= read -r reviewer; do
+    if [[ -n "$reviewer" ]]; then
+        permission=$(gh api "repos/$repository/collaborators/$reviewer/permission" --jq .permission)
+        case "$permission" in admin|write) approved=true ;; esac
+    fi
+done <<< "$candidates"
+[[ "$approved" == true ]] || fail "No eligible independent maintainer approved the final release head"
 printf 'Verified %s from approved pull request #%s\n' "$tag" "$pull"
 status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
     "https://pypi.org/pypi/chekad/$version/json")

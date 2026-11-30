@@ -9,5 +9,6 @@ Before implementing, reviewing or modifying code, inspect the branch, HEAD and w
 - Local execution requires [environment rules](.agent/rules/environment.md).
 - Branches, commits and pull requests require [Git workflow](.agent/rules/git-workflow.md).
 - Follow the relevant workflow for [feature development](.agent/workflows/feature-development.md), [code review](.agent/workflows/code-review.md) or [release](.agent/workflows/release.md).
+- For GitHub-assigned work and review iterations, follow [autonomous development](.agent/workflows/autonomous-development.md).
 
 Done means the scoped change follows these rules, tests and applicable quality gates pass, documentation matches behavior, only redistributable content is present, branch state is understood, and remaining limitations are recorded. Preserve unrelated changes. Keep private data, credentials, local installations of Chekad, and lint suppressions out of the workflow.

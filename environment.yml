@@ -7,3 +7,4 @@ dependencies:
   - pip=25.2
   - nodejs=22
   - jq=1.8
+  - actionlint=1.7.12
