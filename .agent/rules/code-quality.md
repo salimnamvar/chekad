@@ -1,0 +1,3 @@
+# Code quality
+
+Run `scripts/environment.sh scripts/quality.sh full` before review and `scripts/environment.sh scripts/distributions.sh dist` when validating distributions. Keep production code under strict Pyright, targeted Pylint, Ruff and ast-grep. Ruff applies the same lint, formatting and single-return rules to tests. Test fixtures may intentionally exercise exception propagation or contain prohibited constructs as input. Pyright, Pylint and ast-grep restrict their scopes to production and Python tooling so fixture inputs remain independent of the contracts they test. Review naming, cleanup, diagnostics and status semantics directly. Structural lint cannot prove those contracts. Fix findings without suppressions.

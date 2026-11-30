@@ -1,0 +1,3 @@
+# Testing
+
+Keep architecture, unit and integration tests in their respective directories. Add regression and packaging cases when a boundary or artifact warrants them. Exercise success, failure, neutral outputs, skipped dependent stages and cleanup. For measurement, inject deterministic clocks and use controlled event sequences. Cover line hits, terminal events, recursion, nesting, threads, concurrent coroutines, suspension, cancellation, exceptions, metadata and descriptors as they become supported. Compare baseline and instrumented workloads and report units, workload, environment and repeated runs. Keep timing thresholds out of ordinary correctness tests.
