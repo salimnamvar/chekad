@@ -6,3 +6,4 @@ dependencies:
   - python=3.13
   - pip=25.2
   - nodejs=22
+  - jq=1.8

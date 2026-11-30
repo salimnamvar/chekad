@@ -20,7 +20,7 @@ pull=$(gh api --paginate "repos/$repository/commits/$commit/pulls?per_page=100" 
 gh api --paginate "repos/$repository/pulls/$pull/reviews?per_page=100" | jq -es --arg head "$second" '
     [ .[][] | select(.state != "COMMENTED" and .state != "PENDING") ]
     | group_by(.user.id)
-    | any(last; .state == "APPROVED" and .commit_id == $head
+    | any(.[] | last; .state == "APPROVED" and .commit_id == $head
          and (.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR"))' \
     >/dev/null
 printf 'Verified %s from approved pull request #%s\n' "$tag" "$pull"
