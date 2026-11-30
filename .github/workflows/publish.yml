@@ -1,0 +1,87 @@
+name: Publish release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: chekad-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3
+        with:
+          activate-environment: chekad
+          environment-file: environment.yml
+          auto-activate-base: false
+      - run: scripts/release-gate.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: scripts/bootstrap.sh
+      - run: scripts/quality.sh full
+      - run: scripts/distributions.sh dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: distributions
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distributions
+          path: dist
+      - name: Recheck PyPI immediately before upload
+        run: |
+          status=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/chekad/${GITHUB_REF_NAME#v}/json")
+          test "$status" = 404
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: distributions
+          path: dist
+      - name: Verify published filenames and hashes
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          release=$(curl -fsS --retry 6 --retry-all-errors "https://pypi.org/pypi/chekad/$version/json")
+          for file in dist/*; do
+            hash=$(sha256sum "$file" | cut -d ' ' -f 1)
+            jq -e --arg name "${file##*/}" --arg hash "$hash" \
+              'any(.urls[]; .filename == $name and .digests.sha256 == $hash)' <<< "$release"
+          done
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Chekad ${GITHUB_REF_NAME#v}" \
+            --notes "[Changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md) · [Release guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/release.md)" \
+            dist/*
