@@ -116,3 +116,8 @@ New and removed attributes have an absent side and a signed byte delta. Each
 attribute measures its own reachable graph, so independent attribute sizes can
 overlap. The before and after totals count shared objects once across all roots.
 Slots and properties are outside this measurement.
+
+`chekad.analytics.estimate_trend(samples, a_positions=positions)` returns
+an exact Theil–Sen slope for two to 512 observations. Supply strictly increasing
+timestamps for a rate per timestamp unit, or omit positions for change per
+sample index. The bound limits the cost of calculating all pairwise slopes.
