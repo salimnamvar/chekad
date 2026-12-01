@@ -17,6 +17,22 @@ The foundation contains an inert package initializer, a typed package marker and
 
 A caller constructs a session with an explicit clock and collector or sink. The engine emits measurements and keeps application values and exceptions on their original path. A recorder may serialize measurements, and analytics can consume decoded records or in-memory values. Rendering consumes analytics output. Keep plotting optional and headless by default. The foundation architecture test inspects project imports and checks for cycles. Update the allowlist before adding layers.
 
+## Static dependency graph
+
+The architecture test reads Python source and resolves absolute and relative import
+statements. A from-import targets a local submodule when its qualified name matches
+a source file. Otherwise it targets the base module or package, which preserves
+dependencies on package exports. Each import also adds an edge to every intermediate
+package initializer outside the importer's own package ancestry. Python loads or is
+already initializing those ancestors before executing the importer, so implicit edges
+back to them would create artificial cycles in sibling imports and re-exports.
+Explicit dependencies on ancestor package exports still count.
+
+The graph treats imports in functions and conditional branches as possible
+dependencies. It uses source paths to identify submodules and does not evaluate
+attribute bindings, runtime import order, or dynamic imports. A graph cycle marks
+a structural dependency even when a particular execution could succeed.
+
 ## Measurements and limitations
 
 - **Timing.** Store integer nanoseconds from a monotonic clock. An elapsed duration includes nested work and may include blocking and scheduling delay. Active coroutine elapsed time sums running intervals across resume and yield boundaries, including work before suspension. Wall elapsed across the full await is a separate quantity. CPU time requires a separately selected CPU clock. Define inclusive and exclusive metrics explicitly before exposing either.

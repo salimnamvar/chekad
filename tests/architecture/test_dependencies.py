@@ -23,7 +23,7 @@ LAYERS = {
 }
 
 
-def _imports(a_path: Path, a_module: str, a_modules: dict[str, Path]) -> Iterator[str]:
+def _import_targets(a_path: Path, a_module: str, a_modules: dict[str, Path]) -> Iterator[str]:
     package = a_module if a_path.stem == "__init__" else a_module.rpartition(".")[0]
     for node in ast.walk(ast.parse(a_path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -35,9 +35,23 @@ def _imports(a_path: Path, a_module: str, a_modules: dict[str, Path]) -> Iterato
             if base:
                 for alias in node.names:
                     qualified = f"{base}.{alias.name}"
-                    if qualified in a_modules and base in a_modules and base not in {package, "chekad"}:
-                        yield base
                     yield qualified if qualified in a_modules else base
+
+
+def _imports(a_path: Path, a_module: str, a_modules: dict[str, Path]) -> Iterator[str]:
+    for target in _import_targets(a_path, a_module, a_modules):
+        yield target
+        package = target.rpartition(".")[0]
+        while package:
+            initializer = a_modules.get(package)
+            if (
+                initializer is not None
+                and initializer.stem == "__init__"
+                and package != a_module
+                and not a_module.startswith(f"{package}.")
+            ):
+                yield package
+            package = package.rpartition(".")[0]
 
 
 def _check_dependencies(a_root: Path) -> set[str]:
@@ -82,8 +96,18 @@ def package_root(tmp_path: Path) -> Path:
     return root
 
 
-def test_sibling_import_and_reexports(package_root: Path) -> None:
+@pytest.mark.parametrize(
+    ("a_import", "a_value"),
+    [
+        ("from . import units", "units.VALUE"),
+        ("import chekad.domain.units as units", "units.VALUE"),
+        ("from chekad.domain.units import VALUE", "VALUE"),
+        ("from ..domain import units", "units.VALUE"),
+    ],
+)
+def test_sibling_import_and_reexports(package_root: Path, a_import: str, a_value: str) -> None:
     """Sibling imports avoid initializer edges, while exported attributes use them."""
+    (package_root / "domain" / "model.py").write_text(f"{a_import}\nValue = {a_value}\n", encoding="utf-8")
     assert "chekad.domain.units" in _check_dependencies(package_root)
 
 
@@ -102,12 +126,21 @@ def test_genuine_cycles(package_root: Path, a_import: str) -> None:
         _check_dependencies(package_root)
 
 
-def test_cycle_through_another_package_initializer(package_root: Path) -> None:
+@pytest.mark.parametrize(
+    "a_import",
+    [
+        "from .nested import conversion",
+        "import chekad.domain.nested.conversion",
+        "from chekad.domain.nested.conversion import SCALE",
+        "from .nested.conversion import SCALE",
+    ],
+)
+def test_cycle_through_another_package_initializer(package_root: Path, a_import: str) -> None:
     """Importing a child from another package also loads that package initializer."""
     domain = package_root / "domain"
     nested = domain / "nested"
     nested.mkdir()
-    (domain / "units.py").write_text("from .nested import conversion\n", encoding="utf-8")
+    (domain / "units.py").write_text(a_import + "\n", encoding="utf-8")
     (nested / "__init__.py").write_text("from .. import units\n", encoding="utf-8")
     (nested / "conversion.py").write_text("SCALE = 1\n", encoding="utf-8")
     with pytest.raises(CycleError):
