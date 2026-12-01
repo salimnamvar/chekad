@@ -96,3 +96,10 @@ overhead, and Python entries include code location. The wrapper skips collection
 when another profiler is active and can report that through its status sink.
 
 Run `PYTHONPATH=src scripts/environment.sh python examples/call_statistics.py`.
+
+`chekad.timing.profile_class(Class, sink)` instruments a plain class in place
+and returns a message-first status and the original class. It wraps directly
+defined synchronous instance methods, static methods, class methods and
+`__init__`. Inherited or custom descriptors, other special methods, and
+coroutine and generator methods are outside this API's scope. Calls nested
+under an existing session contribute to that session's call statistics.

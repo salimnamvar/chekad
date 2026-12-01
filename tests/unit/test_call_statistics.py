@@ -6,7 +6,7 @@ from types import FrameType
 import pytest
 
 from chekad.domain import CallProfile
-from chekad.timing import profile_calls
+from chekad.timing import profile_calls, profile_class
 
 
 def test_profile_calls_counts_recursive_and_builtin_calls() -> None:
@@ -66,3 +66,64 @@ def test_profile_calls_keeps_host_profiler() -> None:
         setprofile(previous)
     assert not profiles
     assert diagnostics == ["Call profiling skipped because a profiler is active"]
+
+
+def test_class_profiling_preserves_descriptors_and_class_identity() -> None:
+    """Profile the class's synchronous methods while preserving descriptor binding."""
+    profiles: list[CallProfile] = []
+
+    class Base:
+        def inherited(self) -> int:
+            return 11
+
+    class Target(Base):
+        def __init__(self, a_value: int) -> None:
+            self.value = a_value
+
+        def method(self) -> int:
+            return self.value
+
+        @classmethod
+        def factory(cls, a_value: int) -> "Target":
+            return cls(a_value)
+
+        @staticmethod
+        def double(a_value: int) -> int:
+            return a_value * 2
+
+        @property
+        def squared(self) -> int:
+            return self.value**2
+
+    status, measured = profile_class(Target, profiles.append)
+    assert status == "success"
+    assert measured is Target
+    target = Target(5)
+    assert target.method() == 5
+    assert Target.factory(7).value == 7
+    assert target.double(4) == 8
+    assert target.inherited() == 11
+    assert target.squared == 25
+    assert [profile.target.rsplit(".", maxsplit=1)[1] for profile in profiles] == [
+        "__init__",
+        "method",
+        "factory",
+        "double",
+    ]
+
+
+def test_class_profiling_rejects_custom_metaclass() -> None:
+    """Avoid partially mutating classes with custom attribute assignment rules."""
+
+    class CustomType(type):
+        pass
+
+    class Target(metaclass=CustomType):
+        def method(self) -> None:
+            pass
+
+    original = Target.method
+    status, result = profile_class(Target, lambda _a_profile: None)
+    assert "default metaclass" in status
+    assert result is None
+    assert Target.method is original

@@ -4,10 +4,10 @@ from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager, suppress
 from cProfile import Profile
 from functools import partial, wraps
-from inspect import currentframe
+from inspect import currentframe, isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
 from sys import getprofile, monitoring
 from time import perf_counter_ns
-from types import CodeType, FrameType
+from types import CodeType, FrameType, FunctionType
 
 from chekad.domain import CallProfile, CallStatistics, FunctionTiming, LineTiming
 from chekad.instrumentation import NamedFunction, PythonFunction, profile_lines, report_failure
@@ -425,3 +425,63 @@ def profile_calls[**P, R](
         return result
 
     return profiled
+
+
+def _profile_descriptor(
+    a_descriptor: object, a_sink: Callable[[CallProfile], None], a_status: StatusSink | None
+) -> object | None:
+    function: object = a_descriptor
+    if type(a_descriptor) in (classmethod, staticmethod):
+        function = getattr(a_descriptor, "__func__", None)
+    replacement = None
+    if (
+        isinstance(function, FunctionType)
+        and not iscoroutinefunction(function)
+        and not isgeneratorfunction(function)
+        and not isasyncgenfunction(function)
+    ):
+        wrapped = profile_calls(function, a_sink, a_status=a_status)
+        if isinstance(a_descriptor, classmethod):
+            replacement = classmethod(wrapped)
+        elif isinstance(a_descriptor, staticmethod):
+            replacement = staticmethod(wrapped)
+        else:
+            replacement = wrapped
+    return replacement
+
+
+def profile_class[T](
+    a_class: type[T],
+    a_sink: Callable[[CallProfile], None],
+    *,
+    a_status: StatusSink | None = None,
+) -> tuple[str, type[T] | None]:
+    """Profile synchronous methods defined by a plain class in place.
+
+    Args:
+        a_class: Class with the default metaclass. Inherited methods, properties
+            and special methods other than `__init__` are left alone.
+        a_sink: Callback receiving each top-level invocation's call profile.
+        a_status: Optional callback receiving instrumentation diagnostics.
+
+    Returns:
+        A status and the original class on success.
+    """
+    msg = "success"
+    result: type[T] | None = None
+    if type(a_class) is not type:
+        msg = "Class profiling requires the default metaclass"
+    else:
+        replacements: dict[str, object] = {}
+        for name, descriptor in vars(a_class).items():
+            if name == "__init__" or not (name.startswith("__") and name.endswith("__")):
+                value = _profile_descriptor(descriptor, a_sink, a_status)
+                if value is not None:
+                    replacements[name] = value
+        try:
+            for name, value in replacements.items():
+                setattr(a_class, name, value)
+            result = a_class
+        except (TypeError, AttributeError) as error:
+            msg = f"Class profiling could not replace a method: {error}"
+    return msg, result
