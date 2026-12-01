@@ -4,7 +4,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from functools import wraps
 from sys import gettrace, settrace
-from types import CodeType, FrameType
+from types import CodeType, FrameType, MethodType
 from typing import Protocol
 
 type StatusSink = Callable[[str], None]
@@ -46,33 +46,60 @@ class _LineTrace:
         self.code = a_code
         self.sample = a_sample
         self.monotonic = a_monotonic
-        self.entered = False
-        self.line: tuple[int, int] | None = None
+        self.enabled = True
+        self.lines: dict[FrameType, tuple[int, int]] = {}
         self.totals: dict[int, tuple[int, int]] = {}
         self.failed = False
 
     def enter(self, a_frame: FrameType, a_event: str, _a_arg: object) -> _Trace | None:
         callback = None
-        if not self.entered and a_event == "call" and a_frame.f_code is self.code:
-            self.entered = True
+        if self.enabled and a_event == "call" and a_frame.f_code is self.code:
             callback = self.event
         return callback
 
     def event(self, a_frame: FrameType, a_event: str, _a_arg: object) -> _Trace | None:
-        if not self.failed and a_event in {"line", "return"}:
+        if self.enabled and not self.failed and a_event in {"line", "return"}:
+            previous = self.lines.pop(a_frame, None)
             now = None
             with suppress(Exception):
                 now = self.sample()
             if now is None:
                 self.failed = True
-            elif self.line is not None:
-                number, start = self.line
+            elif previous is not None:
+                number, start = previous
                 hits, elapsed = self.totals.get(number, (0, 0))
                 self.failed = self.monotonic and now < start
                 self.totals[number] = (hits + 1, elapsed + now - start)
             if a_event == "line" and now is not None:
-                self.line = (a_frame.f_lineno, now)
+                self.lines[a_frame] = (a_frame.f_lineno, now)
         return self.event
+
+
+def _set_thread_trace(a_callback: _Trace | None) -> bool:
+    changed = False
+    # Host audit callbacks may reject sys.settrace with any ordinary exception.
+    with suppress(Exception):
+        settrace(a_callback)
+        changed = True
+    return changed
+
+
+def _finish_trace(a_trace: _LineTrace, a_sink: Callable[[int, int, int], None], a_status: StatusSink | None) -> None:
+    a_trace.enabled = False
+    a_trace.lines.clear()
+    # Respect a tracer explicitly installed by the application.
+    if gettrace() == a_trace.enter and not _set_thread_trace(None):
+        report_failure(a_status, "Line profiler could not remove its disabled thread tracer")
+    if a_trace.failed:
+        report_failure(a_status, "Line sample unavailable or monotonic clock moved backwards")
+    else:
+        for line, (hits, delta) in a_trace.totals.items():
+            delivered = False
+            with suppress(Exception):
+                a_sink(line, hits, delta)
+                delivered = True
+            if not delivered:
+                report_failure(a_status, "Line sample sink failed")
 
 
 def profile_lines[**P, R](
@@ -88,28 +115,23 @@ def profile_lines[**P, R](
 
     @wraps(a_function)
     def measured(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
-        if gettrace() is None:
-            trace = _LineTrace(code, a_sample, a_monotonic)
-            settrace(trace.enter)
-            try:
-                result = a_function(*a_args, **a_kwargs)
-            finally:
-                # Respect a tracer explicitly installed by the application.
-                if gettrace() == trace.enter:
-                    settrace(None)
-                if trace.failed:
-                    report_failure(a_status, "Line sample unavailable or monotonic clock moved backwards")
-                else:
-                    for line, (hits, delta) in trace.totals.items():
-                        delivered = False
-                        with suppress(Exception):
-                            a_sink(line, hits, delta)
-                            delivered = True
-                        if not delivered:
-                            report_failure(a_status, "Line sample sink failed")
+        previous = gettrace()
+        trace = None
+        if previous is None:
+            candidate = _LineTrace(code, a_sample, a_monotonic)
+            if _set_thread_trace(candidate.enter):
+                trace = candidate
+            else:
+                report_failure(a_status, "Line profiling could not install its thread tracer")
         else:
-            report_failure(a_status, "Line profiling skipped because a thread tracer is active")
+            owner: object = previous.__self__ if isinstance(previous, MethodType) else None
+            if not isinstance(owner, _LineTrace) or owner.code is not code:
+                report_failure(a_status, "Line profiling skipped because a thread tracer is active")
+        try:
             result = a_function(*a_args, **a_kwargs)
+        finally:
+            if trace is not None:
+                _finish_trace(trace, a_sink, a_status)
         return result
 
     return measured

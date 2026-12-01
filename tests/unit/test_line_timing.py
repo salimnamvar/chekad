@@ -5,6 +5,7 @@ from types import FrameType
 
 import pytest
 
+from chekad import instrumentation
 from chekad.domain import LineTiming
 from chekad.timing import time_lines
 
@@ -68,3 +69,49 @@ def test_existing_tracer_is_preserved() -> None:
         settrace(previous)
     assert not samples
     assert diagnostics == ["Line profiling skipped because a thread tracer is active"]
+
+
+def test_recursive_frames_have_independent_intervals() -> None:
+    """Record base-case lines and sum repeated hits across recursive frames."""
+    samples: list[LineTiming] = []
+    ticks = iter(range(0, 1000, 10))
+
+    def target(a_depth: int) -> int:
+        if a_depth == 0:
+            result = 0
+            result += 0
+        else:
+            result = 1 + target(a_depth - 1)
+        return result
+
+    assert time_lines(target, samples.append, a_clock=lambda: next(ticks))(2) == 2
+    first = target.__code__.co_firstlineno
+    assert {sample.line - first: sample.hits for sample in samples} == {1: 3, 2: 1, 3: 1, 5: 2, 6: 3}
+    assert all(sample.elapsed_ns > 0 for sample in samples)
+
+
+@pytest.mark.parametrize("a_fail_install", [True, False])
+def test_trace_audit_rejection_preserves_exception(a_fail_install: bool, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Surface lifecycle failures without replacing the application exception."""
+    diagnostics: list[str] = []
+    samples: list[LineTiming] = []
+    failure = LookupError("from application")
+
+    def audited_settrace(a_callback: object) -> None:
+        if (a_callback is None) != a_fail_install:
+            raise RuntimeError("rejected by audit")
+        settrace(a_callback)
+
+    def target() -> None:
+        raise failure
+
+    previous = gettrace()
+    monkeypatch.setattr(instrumentation, "settrace", audited_settrace)
+    try:
+        with pytest.raises(LookupError) as captured:
+            time_lines(target, samples.append, a_status=diagnostics.append)()
+        assert captured.value is failure
+    finally:
+        settrace(previous)
+    assert len(diagnostics) == 1
+    assert ("install" if a_fail_install else "remove") in diagnostics[0]
