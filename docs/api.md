@@ -103,3 +103,9 @@ defined synchronous instance methods, static methods, class methods and
 `__init__`. Inherited or custom descriptors, other special methods, and
 coroutine and generator methods are outside this API's scope. Calls nested
 under an existing session contribute to that session's call statistics.
+
+`chekad.memory.deep_size(roots)` traverses built-in dicts, lists, tuples, sets,
+frozensets and deques from explicit roots. It uses shallow Python object sizes
+for each unique reachable identity and terminates on cycles. Other objects are
+sized as leaves. Measure stable graphs, and interpret the result as reachable
+Python object bytes.

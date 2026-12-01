@@ -45,3 +45,26 @@ def test_live_lines_include_signed_terminal_delta(monkeypatch: pytest.MonkeyPatc
 
     assert memory.measure_line_allocations(target, samples.append)() == 1
     assert [(sample.hits, sample.delta_bytes) for sample in samples] == [(1, 30), (1, -45)]
+
+
+def test_deep_size_counts_shared_objects_and_cycles_once() -> None:
+    """Walk dictionaries and sequences through cycles without counting nodes twice."""
+    key = "child"
+    children: list[object] = []
+    parent = {key: children}
+    payload = bytearray(1024)
+    children.extend([parent, payload, payload])
+    expected = sum(getsizeof(item) for item in (parent, key, children, payload))
+    assert memory.deep_size([parent, children, payload]) == ("success", expected)
+
+
+def test_deep_size_contains_size_callback_errors() -> None:
+    """Return a neutral output when an application's __sizeof__ rejects sizing."""
+
+    class RejectedSize:
+        def __sizeof__(self) -> int:
+            raise RuntimeError("measurement blocked")
+
+    status, size = memory.deep_size([RejectedSize()])
+    assert "failed" in status
+    assert size is None
