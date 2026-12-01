@@ -50,3 +50,16 @@ when several callers share a stream. `decode_record(line)` returns a
 message-first status and a typed sample. An interrupted line without its final
 newline is reported as incomplete. Records include identifiers, measurement
 units and values, with no arguments or source text.
+
+## Analytics and reporting
+
+`chekad.analytics.summarize_functions(records)` groups function timings by
+name and returns count, minimum, maximum, total, exact mean and first-to-last
+change in observation order. `rank_lines(records)` adds elapsed nanoseconds and
+hits for each function and line and orders the results by time.
+`chekad.visualization.render_hotspots(records)` returns a headless text report.
+
+Run the end-to-end example with
+`PYTHONPATH=src scripts/environment.sh python examples/line_report.py`.
+For repeated baseline and instrumentation measurements, run
+`PYTHONPATH=src scripts/environment.sh python examples/benchmark_timing.py`.
