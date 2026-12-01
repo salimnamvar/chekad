@@ -85,3 +85,14 @@ If the host rejects async monitoring setup, the coroutine still runs. Cleanup
 checks slot ownership before each operation and reports rejected operations.
 A slot with incomplete event or callback cleanup is retained to avoid exposing
 stale monitoring state to another tool. Its Chekad callbacks are inert.
+
+## Call statistics
+
+`chekad.timing.profile_calls(function, sink)` collects deterministic
+`cProfile` call statistics for one synchronous invocation, including Python
+functions and builtins. Each entry includes total and recursive call counts,
+self time, and cumulative time in nanoseconds. Timing includes profiling
+overhead, and Python entries include code location. The wrapper skips collection
+when another profiler is active and can report that through its status sink.
+
+Run `PYTHONPATH=src scripts/environment.sh python examples/call_statistics.py`.

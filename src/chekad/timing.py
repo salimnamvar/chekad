@@ -2,13 +2,14 @@
 
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager, suppress
+from cProfile import Profile
 from functools import partial, wraps
 from inspect import currentframe
-from sys import monitoring
+from sys import getprofile, monitoring
 from time import perf_counter_ns
 from types import CodeType, FrameType
 
-from chekad.domain import FunctionTiming, LineTiming
+from chekad.domain import CallProfile, CallStatistics, FunctionTiming, LineTiming
 from chekad.instrumentation import NamedFunction, PythonFunction, profile_lines, report_failure
 
 type TimingSink = Callable[[FunctionTiming], None]
@@ -333,3 +334,94 @@ def time_async_lines[**P, R](
         return result
 
     return timed
+
+
+def _start_call_profile(a_status: StatusSink | None) -> Profile | None:
+    profiler = None
+    message = "Call profiling could not start cProfile"
+    with suppress(Exception):
+        if getprofile() is not None or monitoring.get_tool(monitoring.PROFILER_ID) is not None:
+            message = "Call profiling skipped because a profiler is active"
+        else:
+            candidate = Profile()
+            candidate.enable()
+            profiler = candidate
+    if profiler is None:
+        report_failure(a_status, message)
+    return profiler
+
+
+def _call_statistics(a_profiler: Profile) -> tuple[CallStatistics, ...]:
+    entries: list[CallStatistics] = []
+    for info in a_profiler.getstats():
+        code = info.code
+        if isinstance(code, CodeType):
+            function = code.co_qualname
+            filename = code.co_filename
+            line = code.co_firstlineno
+        else:
+            function = code
+            filename = None
+            line = None
+        entries.append(
+            CallStatistics(
+                function,
+                filename,
+                line,
+                info.callcount,
+                info.reccallcount,
+                round(info.inlinetime * 1_000_000_000),
+                round(info.totaltime * 1_000_000_000),
+            )
+        )
+    return tuple(sorted(entries, key=lambda a_entry: (-a_entry.cumulative_ns, a_entry.function)))
+
+
+def _end_call_profile(
+    a_profiler: Profile, a_target: str, a_sink: Callable[[CallProfile], None], a_status: StatusSink | None
+) -> None:
+    disabled = False
+    with suppress(Exception):
+        if monitoring.get_tool(monitoring.PROFILER_ID) == "cProfile":
+            a_profiler.disable()
+            disabled = True
+    if not disabled:
+        report_failure(a_status, "Call profiling could not stop its cProfile session")
+    else:
+        delivered = False
+        with suppress(Exception):
+            a_sink(CallProfile(a_target, _call_statistics(a_profiler)))
+            delivered = True
+        if not delivered:
+            report_failure(a_status, "Call profiling could not deliver statistics")
+
+
+def profile_calls[**P, R](
+    a_function: NamedFunction[P, R],
+    a_sink: Callable[[CallProfile], None],
+    *,
+    a_status: StatusSink | None = None,
+) -> Callable[P, R]:
+    """Collect cProfile call statistics around a synchronous invocation.
+
+    Args:
+        a_function: Regular synchronous function or unbound method.
+        a_sink: Callback receiving the invocation's call statistics.
+        a_status: Optional callback receiving instrumentation diagnostics.
+
+    Returns:
+        A callable preserving the original call's result and exceptions.
+    """
+    target = f"{a_function.__module__}.{a_function.__qualname__}"
+
+    @wraps(a_function)
+    def profiled(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
+        profiler = _start_call_profile(a_status)
+        try:
+            result = a_function(*a_args, **a_kwargs)
+        finally:
+            if profiler is not None:
+                _end_call_profile(profiler, target, a_sink, a_status)
+        return result
+
+    return profiled

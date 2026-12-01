@@ -37,3 +37,24 @@ class LineAllocation:
     line: int
     hits: int
     delta_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class CallStatistics:
+    """Call counts and exclusive/cumulative wall nanoseconds for one code entry."""
+
+    function: str
+    filename: str | None
+    line: int | None
+    calls: int
+    recursive_calls: int
+    self_ns: int
+    cumulative_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class CallProfile:
+    """Deterministic call statistics collected during one profiled invocation."""
+
+    target: str
+    entries: tuple[CallStatistics, ...]
