@@ -109,3 +109,10 @@ frozensets and deques from explicit roots. It uses shallow Python object sizes
 for each unique reachable identity and terminates on cycles. Other objects are
 sized as leaves. Measure stable graphs, and interpret the result as reachable
 Python object bytes.
+
+`chekad.memory.measure_attribute_changes(function, instance, sink)` compares
+the reachable sizes of attributes in an explicit object's instance dictionary.
+New and removed attributes have an absent side and a signed byte delta. Each
+attribute measures its own reachable graph, so independent attribute sizes can
+overlap. The before and after totals count shared objects once across all roots.
+Slots and properties are outside this measurement.

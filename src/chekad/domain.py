@@ -58,3 +58,27 @@ class CallProfile:
 
     target: str
     entries: tuple[CallStatistics, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class AttributeChange:
+    """Reachable bytes before and after an attribute change. None means absent."""
+
+    attribute: str
+    before_bytes: int | None
+    after_bytes: int | None
+
+    @property
+    def delta_bytes(self) -> int:
+        """Return the signed change from before to after."""
+        return (self.after_bytes or 0) - (self.before_bytes or 0)
+
+
+@dataclass(frozen=True, slots=True)
+class AttributeProfile:
+    """Attribute size changes and deduplicated totals across all attribute roots."""
+
+    function: str
+    before_bytes: int
+    after_bytes: int
+    changes: tuple[AttributeChange, ...]
