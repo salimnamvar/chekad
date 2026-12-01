@@ -68,3 +68,10 @@ For repeated baseline and instrumentation measurements, run
 caller-owned tracing session and samples signed process-wide differences at
 synchronous line boundaries. The wrapper honors the existing thread tracer
 policy. Tracing and bookkeeping can materially affect these differences.
+
+`chekad.timing.time_async_lines(function, sink)` profiles active lines in a
+native coroutine. Time between a yield and resume is excluded, and segments on
+the resumed line share its original hit. Results describe the coroutine's own
+frame and include inline work it calls while active. Chekad reserves one of two
+unassigned Python 3.13 monitoring slots for each measured invocation and
+reports a skipped measurement if both slots are in use.
