@@ -1,12 +1,13 @@
 """Verify profiling summaries, hotspot sorting and headless reporting."""
 
 from fractions import Fraction
+from xml.etree.ElementTree import fromstring
 
 import pytest
 
 from chekad.analytics import estimate_trend, rank_lines, summarize_functions
 from chekad.domain import FunctionTiming, LineTiming
-from chekad.visualization import render_hotspots
+from chekad.visualization import render_hotspots, render_hotspots_svg
 
 
 def test_summarize_functions_preserves_order_within_each_history() -> None:
@@ -56,3 +57,15 @@ def test_robust_trend_rejects_underdetermined_or_invalid_history(
     status, slope = estimate_trend(a_samples, a_positions=a_positions)
     assert a_diagnostic in status
     assert slope is None
+
+
+def test_svg_renders_ranked_bars_and_escapes_labels() -> None:
+    """Generate parseable escaped SVG with lengths proportional to totals."""
+    samples = [LineTiming("mod.<f>&g", 4, 2, 50), LineTiming("mod.h", 7, 1, 25), LineTiming("mod.x", 8, 1, 1)]
+    svg = render_hotspots_svg(samples, a_limit=2)
+    root = fromstring(svg)
+    groups = root.findall("{*}g")
+    assert len(groups) == 2
+    assert groups[0].findtext("{*}title") == "mod.<f>&g:4 · 50 ns · 2 hits"
+    assert [bar.attrib["width"] for bar in root.findall("{*}g/{*}rect")] == ["265", "133"]
+    assert not fromstring(render_hotspots_svg([])).findall("{*}g")

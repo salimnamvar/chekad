@@ -121,3 +121,8 @@ Slots and properties are outside this measurement.
 an exact Theil–Sen slope for two to 512 observations. Supply strictly increasing
 timestamps for a rate per timestamp unit, or omit positions for change per
 sample index. The bound limits the cost of calculating all pairwise slopes.
+
+`chekad.visualization.render_hotspots_svg(records)` returns a standalone SVG
+bar chart. It uses the same line hotspot ranking as the text report and
+requires no GUI or plotting dependency. Pass an output path to
+`examples/line_report.py` to save the chart from a real profiling run.
