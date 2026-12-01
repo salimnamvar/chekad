@@ -41,3 +41,12 @@ tracing session active throughout each measured call.
 `chekad.memory.shallow_size(objects)` returns a status and a byte total for an
 explicit iterable of objects. Repeated identities count once. Referenced
 children require explicit inclusion. Neither measurement represents process RSS.
+
+## Recording
+
+`chekad.recording.encode_record(sample)` produces one versioned JSON line.
+Write it to a caller-owned text stream in invocation order and serialize access
+when several callers share a stream. `decode_record(line)` returns a
+message-first status and a typed sample. An interrupted line without its final
+newline is reported as incomplete. Records include identifiers, measurement
+units and values, with no arguments or source text.
