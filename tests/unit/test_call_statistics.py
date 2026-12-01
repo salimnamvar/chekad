@@ -1,10 +1,12 @@
 """Verify cProfile call counts, nesting and consumer transparency."""
 
+from collections.abc import Callable
 from sys import getprofile, monitoring, setprofile
 from types import FrameType
 
 import pytest
 
+from chekad import timing
 from chekad.domain import CallProfile
 from chekad.timing import profile_calls, profile_class
 
@@ -128,3 +130,33 @@ def test_class_profiling_rejects_custom_metaclass() -> None:
     assert "default metaclass" in status
     assert result is None
     assert Target.method is original
+
+
+def test_rejected_native_disable_preserves_result_and_stops_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """If native cleanup is rejected, silence its events without releasing the slot."""
+    diagnostics: list[str] = []
+    profiles: list[CallProfile] = []
+    candidate = timing.Profile()
+    register_callback = monitoring.register_callback
+    tool = monitoring.PROFILER_ID
+
+    def register(a_tool: int, a_event: int, a_callback: Callable[..., object] | None) -> None:
+        if a_tool == tool and a_callback is None:
+            raise RuntimeError("host rejected callback removal")
+        register_callback(a_tool, a_event, a_callback)
+
+    def target() -> int:
+        return 7
+
+    with monkeypatch.context() as patch:
+        patch.setattr(timing, "Profile", lambda: candidate)
+        patch.setattr(monitoring, "register_callback", register)
+        try:
+            assert profile_calls(target, profiles.append, a_status=diagnostics.append)() == 7
+            assert monitoring.get_tool(tool) == "cProfile"
+            assert monitoring.get_events(tool) == monitoring.events.NO_EVENTS
+            assert not profiles
+            assert diagnostics == ["Call profiling could not stop its cProfile session"]
+        finally:
+            patch.setattr(monitoring, "register_callback", register_callback)
+            candidate.disable()

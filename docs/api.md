@@ -130,3 +130,8 @@ requires no GUI or plotting dependency. Pass an output path to
 For a Python function with a code object, call statistics include the entries
 reachable from its call graph root. This excludes profiler teardown functions
 outside the target's execution.
+
+Use call statistics for single-threaded workloads. Python 3.13 cProfile uses
+interpreter-wide monitoring and may include activity from other threads.
+If native cleanup is rejected, Chekad attempts to disable event dispatch,
+retains the claimed slot when callbacks may remain, and reports the failure.

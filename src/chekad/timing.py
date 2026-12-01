@@ -387,12 +387,18 @@ def _end_call_profile(
     a_sink: Callable[[CallProfile], None],
     a_status: StatusSink | None,
 ) -> None:
+    tool = monitoring.PROFILER_ID
     disabled = False
     with suppress(Exception):
-        if monitoring.get_tool(monitoring.PROFILER_ID) == "cProfile":
+        if monitoring.get_tool(tool) == "cProfile":
             a_profiler.disable()
             disabled = True
     if not disabled:
+        # A rejected native callback unregister can leave cProfile's events enabled.
+        # Disable dispatch while retaining the slot because native callbacks may remain.
+        with suppress(Exception):
+            if monitoring.get_tool(tool) == "cProfile":
+                monitoring.set_events(tool, monitoring.events.NO_EVENTS)
         report_failure(a_status, "Call profiling could not stop its cProfile session")
     else:
         delivered = False
