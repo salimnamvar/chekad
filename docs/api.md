@@ -4,4 +4,21 @@ The foundation exports the import namespace `chekad`. Importing it leaves tracin
 
 Run `PYTHONPATH=src scripts/environment.sh python -m chekad --help` from the repository root. The module prints help and exits successfully. Unknown options use argparse's usage error behavior and exit code 2.
 
-The foundation has no public profiling callables or record format. The authoritative version is in `pyproject.toml`. After publication, consumers can query installed metadata through `importlib.metadata.version("chekad")`.
+The authoritative version is in `pyproject.toml`. After publication, consumers can query installed metadata through `importlib.metadata.version("chekad")`.
+
+## Function timing
+
+Use `chekad.timing.time_function(function, sink)` for synchronous functions and
+methods, and `chekad.timing.time_async_function(function, sink)` for coroutine
+functions. Apply the timing wrapper before `classmethod` or `staticmethod` when
+using those descriptors. The sink receives a `chekad.domain.FunctionTiming`
+sample with the qualified function name and elapsed nanoseconds on completion,
+exception or cancellation. A caller can use `list.append` to retain samples.
+
+Timing uses an inclusive monotonic elapsed interval. Async timings start when
+the coroutine runs and include time suspended while awaiting. Generator
+iteration and CPU time require different measurements. Clock injection supports
+deterministic tests, and an optional status sink receives diagnostic messages for
+ordinary clock and sample sink exceptions.
+
+Run the example with `PYTHONPATH=src scripts/environment.sh python examples/function_timing.py`.
