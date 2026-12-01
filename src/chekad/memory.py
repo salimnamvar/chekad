@@ -5,27 +5,13 @@ from contextlib import suppress
 from functools import wraps
 from sys import getsizeof
 from tracemalloc import get_traced_memory, is_tracing
-from typing import Protocol
 
-from chekad.domain import MemoryDelta
-
-
-class _NamedFunction[**P, R](Protocol):
-    __module__: str
-    __qualname__: str
-
-    def __call__(self, *a_args: P.args, **a_kwargs: P.kwargs) -> R: ...
-
-
-def _report(a_status: Callable[[str], None] | None, a_message: str) -> None:
-    if a_status is not None:
-        # User callbacks may throw any ordinary exception.
-        with suppress(Exception):
-            a_status(a_message)
+from chekad.domain import LineAllocation, MemoryDelta
+from chekad.instrumentation import NamedFunction, PythonFunction, profile_lines, report_failure
 
 
 def measure_allocations[**P, R](
-    a_function: _NamedFunction[P, R],
+    a_function: NamedFunction[P, R],
     a_sink: Callable[[MemoryDelta], None],
     *,
     a_status: Callable[[str], None] | None = None,
@@ -49,7 +35,7 @@ def measure_allocations[**P, R](
             result = a_function(*a_args, **a_kwargs)
         finally:
             if start is None or not is_tracing():
-                _report(a_status, "Allocation measurement requires active tracemalloc")
+                report_failure(a_status, "Allocation measurement requires active tracemalloc")
             else:
                 delta = get_traced_memory()[0] - start
                 delivered = False
@@ -57,7 +43,7 @@ def measure_allocations[**P, R](
                     a_sink(MemoryDelta(name, delta))
                     delivered = True
                 if not delivered:
-                    _report(a_status, "Allocation sink failed")
+                    report_failure(a_status, "Allocation sink failed")
         return result
 
     return measured
@@ -80,3 +66,21 @@ def shallow_size(a_objects: Iterable[object]) -> tuple[str, int | None]:
         total = sum(getsizeof(value) for value in unique.values())
         msg = "success"
     return msg, total
+
+
+def measure_line_allocations[**P, R](
+    a_function: PythonFunction[P, R],
+    a_sink: Callable[[LineAllocation], None],
+    *,
+    a_status: Callable[[str], None] | None = None,
+) -> Callable[P, R]:
+    """Sample signed process-wide traced byte changes at synchronous line boundaries."""
+    name = f"{a_function.__module__}.{a_function.__qualname__}"
+
+    def sample() -> int | None:
+        return get_traced_memory()[0] if is_tracing() else None
+
+    def emit(a_line: int, a_hits: int, a_delta: int) -> None:
+        a_sink(LineAllocation(name, a_line, a_hits, a_delta))
+
+    return profile_lines(a_function, sample, emit, a_status, a_monotonic=False)

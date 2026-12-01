@@ -3,30 +3,14 @@
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager, suppress
 from functools import wraps
-from sys import gettrace, settrace
 from time import perf_counter_ns
-from types import CodeType, FrameType
-from typing import Protocol
 
 from chekad.domain import FunctionTiming, LineTiming
+from chekad.instrumentation import NamedFunction, PythonFunction, profile_lines, report_failure
 
 type TimingSink = Callable[[FunctionTiming], None]
 type StatusSink = Callable[[str], None]
 type Clock = Callable[[], int]
-
-
-class _NamedFunction[**P, R](Protocol):
-    __module__: str
-    __qualname__: str
-
-    def __call__(self, *a_args: P.args, **a_kwargs: P.kwargs) -> R: ...
-
-
-def _report_failure(a_status: StatusSink | None, a_message: str) -> None:
-    if a_status is not None:
-        # A user callback may throw any ordinary exception.
-        with suppress(Exception):
-            a_status(a_message)
 
 
 def _read_clock(a_clock: Clock, a_status: StatusSink | None) -> int | None:
@@ -34,7 +18,7 @@ def _read_clock(a_clock: Clock, a_status: StatusSink | None) -> int | None:
     with suppress(Exception):
         timestamp = a_clock()
     if timestamp is None:
-        _report_failure(a_status, "Timing clock failed")
+        report_failure(a_status, "Timing clock failed")
     return timestamp
 
 
@@ -53,18 +37,18 @@ def _measure(
             end = _read_clock(a_clock, a_status)
             if end is not None:
                 if end < start:
-                    _report_failure(a_status, "Timing clock moved backwards")
+                    report_failure(a_status, "Timing clock moved backwards")
                 else:
                     delivered = False
                     with suppress(Exception):
                         a_sink(FunctionTiming(a_name, end - start))
                         delivered = True
                     if not delivered:
-                        _report_failure(a_status, "Timing sink failed")
+                        report_failure(a_status, "Timing sink failed")
 
 
 def time_function[**P, R](
-    a_function: _NamedFunction[P, R],
+    a_function: NamedFunction[P, R],
     a_sink: TimingSink,
     *,
     a_clock: Clock = perf_counter_ns,
@@ -93,7 +77,7 @@ def time_function[**P, R](
 
 
 def time_async_function[**P, R](
-    a_function: _NamedFunction[P, Coroutine[object, object, R]],
+    a_function: NamedFunction[P, Coroutine[object, object, R]],
     a_sink: TimingSink,
     *,
     a_clock: Clock = perf_counter_ns,
@@ -121,47 +105,8 @@ def time_async_function[**P, R](
     return timed
 
 
-class _PythonFunction[**P, R](_NamedFunction[P, R], Protocol):
-    @property
-    def __code__(self) -> CodeType: ...
-
-
-type _Trace = Callable[[FrameType, str, object], _Trace | None]
-
-
-class _LineTrace:
-    def __init__(self, a_code: CodeType, a_clock: Clock) -> None:
-        self.code = a_code
-        self.clock = a_clock
-        self.entered = False
-        self.line: tuple[int, int] | None = None
-        self.totals: dict[int, tuple[int, int]] = {}
-        self.failed = False
-
-    def enter(self, a_frame: FrameType, a_event: str, _a_arg: object) -> _Trace | None:
-        callback = None
-        if not self.entered and a_event == "call" and a_frame.f_code is self.code:
-            self.entered = True
-            callback = self.event
-        return callback
-
-    def event(self, a_frame: FrameType, a_event: str, _a_arg: object) -> _Trace | None:
-        if not self.failed and a_event in {"line", "return"}:
-            now = _read_clock(self.clock, None)
-            if now is None:
-                self.failed = True
-            elif self.line is not None:
-                number, start = self.line
-                hits, elapsed = self.totals.get(number, (0, 0))
-                self.failed = now < start
-                self.totals[number] = (hits + 1, elapsed + now - start)
-            if a_event == "line" and now is not None:
-                self.line = (a_frame.f_lineno, now)
-        return self.event
-
-
 def time_lines[**P, R](
-    a_function: _PythonFunction[P, R],
+    a_function: PythonFunction[P, R],
     a_sink: Callable[[LineTiming], None],
     *,
     a_clock: Clock = perf_counter_ns,
@@ -178,33 +123,9 @@ def time_lines[**P, R](
     Returns:
         A callable returning the original result and preserving exceptions.
     """
-    code = a_function.__code__
     name = f"{a_function.__module__}.{a_function.__qualname__}"
 
-    @wraps(a_function)
-    def timed(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
-        if gettrace() is None:
-            trace = _LineTrace(code, a_clock)
-            settrace(trace.enter)
-            try:
-                result = a_function(*a_args, **a_kwargs)
-            finally:
-                # Respect a tracer explicitly installed by the application.
-                if gettrace() == trace.enter:
-                    settrace(None)
-                if trace.failed:
-                    _report_failure(a_status, "Line timing clock failed or moved backwards")
-                else:
-                    for line, (hits, elapsed) in trace.totals.items():
-                        delivered = False
-                        with suppress(Exception):
-                            a_sink(LineTiming(name, line, hits, elapsed))
-                            delivered = True
-                        if not delivered:
-                            _report_failure(a_status, "Line timing sink failed")
-        else:
-            _report_failure(a_status, "Line timing skipped because a thread tracer is active")
-            result = a_function(*a_args, **a_kwargs)
-        return result
+    def emit(a_line: int, a_hits: int, a_elapsed: int) -> None:
+        a_sink(LineTiming(name, a_line, a_hits, a_elapsed))
 
-    return timed
+    return profile_lines(a_function, a_clock, emit, a_status, a_monotonic=True)

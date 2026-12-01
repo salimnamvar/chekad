@@ -67,4 +67,4 @@ def test_existing_tracer_is_preserved() -> None:
     finally:
         settrace(previous)
     assert not samples
-    assert diagnostics == ["Line timing skipped because a thread tracer is active"]
+    assert diagnostics == ["Line profiling skipped because a thread tracer is active"]

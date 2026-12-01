@@ -27,3 +27,13 @@ class MemoryDelta:
 
     function: str
     delta_bytes: int
+
+
+@dataclass(frozen=True, slots=True)
+class LineAllocation:
+    """Signed process-wide traced byte delta summed across a line's executions."""
+
+    function: str
+    line: int
+    hits: int
+    delta_bytes: int

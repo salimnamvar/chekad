@@ -2,13 +2,18 @@
 
 import pytest
 
-from chekad.domain import FunctionTiming, LineTiming, MemoryDelta
+from chekad.domain import FunctionTiming, LineAllocation, LineTiming, MemoryDelta
 from chekad.recording import ProfileRecord, decode_record, encode_record
 
 
 @pytest.mark.parametrize(
     "a_record",
-    [FunctionTiming("mod.sum", 0), LineTiming("mod.f", 2, 4, 17), MemoryDelta("mod.memory", -4)],
+    [
+        FunctionTiming("mod.sum", 0),
+        LineTiming("mod.f", 2, 4, 17),
+        MemoryDelta("mod.memory", -4),
+        LineAllocation("mod.f", 3, 2, -5),
+    ],
 )
 def test_record_round_trip(a_record: ProfileRecord) -> None:
     """Preserve record type and values through a single JSON line."""

@@ -63,3 +63,8 @@ Run the end-to-end example with
 `PYTHONPATH=src scripts/environment.sh python examples/line_report.py`.
 For repeated baseline and instrumentation measurements, run
 `PYTHONPATH=src scripts/environment.sh python examples/benchmark_timing.py`.
+
+`chekad.memory.measure_line_allocations(function, sink)` uses the same
+caller-owned tracing session and samples signed process-wide differences at
+synchronous line boundaries. The wrapper honors the existing thread tracer
+policy. Tracing and bookkeeping can materially affect these differences.
