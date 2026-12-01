@@ -19,3 +19,11 @@ class LineTiming:
     line: int
     hits: int
     elapsed_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class MemoryDelta:
+    """Change in process-wide traced Python allocation bytes over one call."""
+
+    function: str
+    delta_bytes: int

@@ -29,3 +29,15 @@ line entry to the next line event or frame exit. Recursive work contributes to
 the outer line interval. The wrapper skips measurement and optionally reports
 a diagnostic when the current thread already has a tracer. Generator and
 coroutine line timing are outside this API's supported scope.
+
+## Memory
+
+`chekad.memory.measure_allocations(function, sink)` wraps a synchronous call
+inside a caller-owned `tracemalloc` session. It reports the change in current
+traced Python allocation bytes, including frees. This is a process-wide
+measurement and can include other threads and profiling overhead. Keep the same
+tracing session active throughout each measured call.
+
+`chekad.memory.shallow_size(objects)` returns a status and a byte total for an
+explicit iterable of objects. Repeated identities count once. Referenced
+children require explicit inclusion. Neither measurement represents process RSS.
