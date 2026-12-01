@@ -25,6 +25,7 @@ def test_profile_calls_counts_recursive_and_builtin_calls() -> None:
     assert stats.line == target.__code__.co_firstlineno
     assert 0 <= stats.self_ns <= stats.cumulative_ns
     assert any("builtins.len" in name for name in entries)
+    assert len(entries) == 2
     assert monitoring.get_tool(monitoring.PROFILER_ID) is None
 
 

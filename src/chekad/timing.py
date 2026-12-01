@@ -351,34 +351,41 @@ def _start_call_profile(a_status: StatusSink | None) -> Profile | None:
     return profiler
 
 
-def _call_statistics(a_profiler: Profile) -> tuple[CallStatistics, ...]:
+def _call_statistics(a_profiler: Profile, a_root: CodeType | None) -> tuple[CallStatistics, ...]:
+    stats = {entry.code: entry for entry in a_profiler.getstats()}
+    seen: set[CodeType | str] = set()
+    pending: list[CodeType | str] = [a_root] if a_root is not None else list(stats)
     entries: list[CallStatistics] = []
-    for info in a_profiler.getstats():
-        code = info.code
-        if isinstance(code, CodeType):
-            function = code.co_qualname
-            filename = code.co_filename
-            line = code.co_firstlineno
-        else:
-            function = code
-            filename = None
-            line = None
-        entries.append(
-            CallStatistics(
-                function,
-                filename,
-                line,
-                info.callcount,
-                info.reccallcount,
-                round(info.inlinetime * 1_000_000_000),
-                round(info.totaltime * 1_000_000_000),
+    while pending:
+        code = pending.pop()
+        info = stats.get(code)
+        if code not in seen and info is not None:
+            seen.add(code)
+            if a_root is not None and info.calls:
+                pending.extend(call.code for call in info.calls)
+            function = code.co_qualname if isinstance(code, CodeType) else code
+            filename = code.co_filename if isinstance(code, CodeType) else None
+            line = code.co_firstlineno if isinstance(code, CodeType) else None
+            entries.append(
+                CallStatistics(
+                    function,
+                    filename,
+                    line,
+                    info.callcount,
+                    info.reccallcount,
+                    round(info.inlinetime * 1_000_000_000),
+                    round(info.totaltime * 1_000_000_000),
+                )
             )
-        )
     return tuple(sorted(entries, key=lambda a_entry: (-a_entry.cumulative_ns, a_entry.function)))
 
 
 def _end_call_profile(
-    a_profiler: Profile, a_target: str, a_sink: Callable[[CallProfile], None], a_status: StatusSink | None
+    a_profiler: Profile,
+    a_target: str,
+    a_root: CodeType | None,
+    a_sink: Callable[[CallProfile], None],
+    a_status: StatusSink | None,
 ) -> None:
     disabled = False
     with suppress(Exception):
@@ -390,7 +397,7 @@ def _end_call_profile(
     else:
         delivered = False
         with suppress(Exception):
-            a_sink(CallProfile(a_target, _call_statistics(a_profiler)))
+            a_sink(CallProfile(a_target, _call_statistics(a_profiler, a_root)))
             delivered = True
         if not delivered:
             report_failure(a_status, "Call profiling could not deliver statistics")
@@ -413,6 +420,8 @@ def profile_calls[**P, R](
         A callable preserving the original call's result and exceptions.
     """
     target = f"{a_function.__module__}.{a_function.__qualname__}"
+    code: object = getattr(a_function, "__code__", None)
+    root = code if isinstance(code, CodeType) else None
 
     @wraps(a_function)
     def profiled(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
@@ -421,7 +430,7 @@ def profile_calls[**P, R](
             result = a_function(*a_args, **a_kwargs)
         finally:
             if profiler is not None:
-                _end_call_profile(profiler, target, a_sink, a_status)
+                _end_call_profile(profiler, target, root, a_sink, a_status)
         return result
 
     return profiled

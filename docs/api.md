@@ -126,3 +126,7 @@ sample index. The bound limits the cost of calculating all pairwise slopes.
 bar chart. It uses the same line hotspot ranking as the text report and
 requires no GUI or plotting dependency. Pass an output path to
 `examples/line_report.py` to save the chart from a real profiling run.
+
+For a Python function with a code object, call statistics include the entries
+reachable from its call graph root. This excludes profiler teardown functions
+outside the target's execution.
