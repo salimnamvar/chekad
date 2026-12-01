@@ -1,0 +1,15 @@
+id: no-process-exit
+language: Python
+severity: error
+message: Direct process-termination calls are prohibited.
+rule:
+  any:
+    - pattern: sys.exit($$$ARGS)
+    - pattern: os._exit($$$ARGS)
+    - pattern: $MODULE.exit($$$ARGS)
+    - pattern: $MODULE._exit($$$ARGS)
+    - pattern: _exit($$$ARGS)
+    - pattern: exit($$$ARGS)
+    - pattern: quit($$$ARGS)
+    - pattern: from sys import exit as $ALIAS
+    - pattern: from os import _exit as $ALIAS

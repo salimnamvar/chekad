@@ -1,0 +1,17 @@
+repos:
+  - repo: local
+    hooks:
+      - id: chekad-commit
+        name: Chekad commit checks
+        entry: scripts/environment.sh scripts/quality.sh commit
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: chekad-push
+        name: Chekad push checks
+        entry: scripts/environment.sh scripts/quality.sh full
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

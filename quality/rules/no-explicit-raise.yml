@@ -1,0 +1,62 @@
+id: no-explicit-raise
+language: Python
+severity: error
+message: Explicit raises are allowed only in __main__.py and dataclass invariant guards with a status-returning create classmethod.
+files:
+  - "**/*.py"
+ignores:
+  - "src/chekad/__main__.py"
+  - "scripts/__main__.py"
+rule:
+  kind: raise_statement
+  not:
+    all:
+      - pattern: raise ValueError($$$ARGS)
+      - inside:
+          stopBy:
+            kind: function_definition
+          all:
+            - kind: function_definition
+            - has:
+                field: name
+                regex: ^__post_init__$
+            - inside:
+                stopBy: neighbor
+                kind: block
+                inside:
+                  stopBy: neighbor
+                  all:
+                    - kind: class_definition
+                    - inside:
+                        stopBy: neighbor
+                        kind: decorated_definition
+                        has:
+                          kind: decorator
+                          regex: '^@dataclass(\(|$)'
+                    - has:
+                        field: body
+                        has:
+                          kind: decorated_definition
+                          has:
+                            kind: function_definition
+                            all:
+                              - has:
+                                  field: name
+                                  regex: ^create$
+                              - has:
+                                  field: return_type
+                                  regex: '^tuple\[str, [^\n]+\]$'
+                              - has:
+                                  field: body
+                                  has:
+                                    stopBy: end
+                                    kind: except_clause
+                                    regex: '^except ValueError( as [a-zA-Z_][a-zA-Z_0-9]*)?:'
+                          all:
+                            - has:
+                                kind: decorator
+                                regex: '^@classmethod$'
+                            - not:
+                                has:
+                                  stopBy: end
+                                  kind: raise_statement

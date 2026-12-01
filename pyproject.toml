@@ -1,0 +1,123 @@
+[build-system]
+requires = ["setuptools==80.9.0", "wheel==0.45.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chekad"
+version = "0.1.0"
+description = "Performance profiling and analytics toolkit for Python applications"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{name = "Salim Namvar", email = "salim.namvar@gmail.com"}]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "ast-grep-cli==0.51.3",
+    "build==1.3.0",
+    "pre-commit==4.7.0",
+    "pylint==4.1.4",
+    "pyright==1.1.414",
+    "pytest==8.4.2",
+    "ruff==0.17.5",
+    "twine==6.2.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/salimnamvar/chekad"
+Repository = "https://github.com/salimnamvar/chekad"
+Issues = "https://github.com/salimnamvar/chekad/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
+[tool.setuptools.package-data]
+chekad = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "--strict-config --strict-markers --import-mode=importlib"
+[tool.ruff]
+target-version = "py313"
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.ruff.lint]
+select = [
+    "E4", "E7", "E9", "E501", "E402",
+    "F",
+    "I",
+    "N",
+    "B",
+    "UP",
+    "SIM",
+    "C4",
+    "D",
+    "C90",
+    "PLC0415",
+    "PLW0603",
+    "PLR0911",
+    "RUF100",
+    "RUF012",
+    "BLE001",
+    "G201", "G202",
+    "LOG004", "LOG007", "LOG014",
+    "TRY400",
+    "S102", "S103", "S104", "S105", "S106", "S107", "S108",
+    "S110", "S307", "S324", "S501", "S506", "S602", "S604", "S608",
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["chekad"]
+
+[tool.isort]
+profile = "black"
+line_length = 120
+known_first_party = ["chekad"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-returns = 1
+
+[tool.pyright]
+include = ["src", "scripts"]
+extraPaths = ["src"]
+typeCheckingMode = "strict"
+pythonVersion = "3.13"
+reportImportCycles = "error"
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pylint.main]
+py-version = "3.13"
+reports = false
+score = false
+ignore-paths = ["(^|.*/)tests/"]
+disable = ["all"]
+enable = ["invalid-name", "super-init-not-called", "non-parent-init-called"]
+
+[tool.pylint.basic]
+module-rgx = "^(?:[a-z_][a-z0-9_]*)$"
+argument-rgx = "^(?:a_[a-z][a-z0-9_]*|_a_[a-z][a-z0-9_]*|self|cls)$"
+good-names = ["self", "cls"]
+
+[tool.pylint.variables]
+ignored-argument-names = "^$"

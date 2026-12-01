@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+hook_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec scripts/environment.sh python -m pre_commit hook-impl \
+    --config=.pre-commit-config.yaml --hook-type="$(basename "$0")" --hook-dir="$hook_dir" -- "$@"

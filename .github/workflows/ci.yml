@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [master, develop, 'release/**']
+  pull_request:
+    branches: [master, develop, 'release/**']
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Quality and distributions
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash -el {0}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: conda-incubator/setup-miniconda@fc2d68f6413eb2d87b895e92f8584b5b94a10167 # v3
+        with:
+          activate-environment: chekad
+          environment-file: environment.yml
+          auto-activate-base: false
+      - run: scripts/bootstrap.sh
+      - run: scripts/quality.sh full
+      - run: scripts/distributions.sh dist
