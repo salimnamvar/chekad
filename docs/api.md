@@ -22,3 +22,10 @@ deterministic tests, and an optional status sink receives diagnostic messages fo
 ordinary clock and sample sink exceptions.
 
 Run the example with `PYTHONPATH=src scripts/environment.sh python examples/function_timing.py`.
+
+Use `chekad.timing.time_lines(function, sink)` for synchronous Python functions.
+Each sample reports the source line, hit count and inclusive elapsed time from
+line entry to the next line event or frame exit. Recursive work contributes to
+the outer line interval. The wrapper skips measurement and optionally reports
+a diagnostic when the current thread already has a tracer. Generator and
+coroutine line timing are outside this API's supported scope.

@@ -9,3 +9,13 @@ class FunctionTiming:
 
     function: str
     elapsed_ns: int
+
+
+@dataclass(frozen=True, slots=True)
+class LineTiming:
+    """Elapsed nanoseconds and execution entries for a source line in one call."""
+
+    function: str
+    line: int
+    hits: int
+    elapsed_ns: int
