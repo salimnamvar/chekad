@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager, suppress
-from functools import wraps
+from functools import partial, wraps
 from inspect import currentframe
 from sys import monitoring
 from time import perf_counter_ns
@@ -136,7 +136,8 @@ def time_lines[**P, R](
 
 class _AsyncLineEvents:
     def __init__(self, a_frame: FrameType, a_clock: Clock, a_status: StatusSink | None) -> None:
-        self.frame = a_frame
+        self.frame: FrameType | None = a_frame
+        self.code = a_frame.f_code
         self.clock = a_clock
         self.status = a_status
         self.line: int | None = None
@@ -147,7 +148,7 @@ class _AsyncLineEvents:
 
     def _matches(self, a_code: CodeType) -> bool:
         matches = False
-        if a_code is self.frame.f_code:
+        if self.frame is not None and a_code is self.code:
             with suppress(Exception):
                 own_frame = currentframe()
                 callback = own_frame.f_back if own_frame is not None else None
@@ -196,15 +197,60 @@ class _AsyncLineEvents:
             self.resumed = True
 
 
-def _claim_monitor() -> int | None:
+def _claim_monitor(a_name: str, a_status: StatusSink | None) -> int | None:
     tool = None
+    checked = False
     # CPython reserves the other tool IDs for named debugger/coverage/profiler/optimizer clients.
-    for candidate in (3, 4):
-        with suppress(ValueError):
-            monitoring.use_tool_id(candidate, "chekad async lines")
-            tool = candidate
-            break
+    with suppress(Exception):
+        for candidate in (3, 4):
+            try:
+                monitoring.use_tool_id(candidate, a_name)
+                tool = candidate
+                break
+            except ValueError:
+                continue
+        checked = True
+    if not checked:
+        report_failure(a_status, "Async line timing could not claim monitoring")
+    elif tool is None:
+        report_failure(a_status, "Async line timing skipped because monitoring slots are occupied")
     return tool
+
+
+def _monitor_action(
+    a_tool: int, a_name: str, a_action: str, a_call: Callable[[], object], a_status: StatusSink | None
+) -> bool:
+    completed = False
+    message = f"Async line timing could not {a_action}"
+    # Host audit callbacks may reject a monitoring operation with any ordinary exception.
+    with suppress(Exception):
+        if monitoring.get_tool(a_tool) == a_name:
+            a_call()
+            completed = True
+        else:
+            message = f"Async line timing lost monitoring ownership before {a_action}"
+    if not completed:
+        report_failure(a_status, message)
+    return completed
+
+
+def _clean_monitor(a_tool: int, a_name: str, a_events: _AsyncLineEvents, a_flags: tuple[int, ...]) -> None:
+    a_events.frame = None
+    disabled = monitoring.events.NO_EVENTS
+    actions = (
+        ("disable global events", partial(monitoring.set_events, a_tool, disabled)),
+        ("disable local events", partial(monitoring.set_local_events, a_tool, a_events.code, disabled)),
+        *((f"unregister event {flag}", partial(monitoring.register_callback, a_tool, flag, None)) for flag in a_flags),
+    )
+    clean = True
+    for action, operation in actions:
+        clean = _monitor_action(a_tool, a_name, action, operation, a_events.status) and clean
+    if clean:
+        _monitor_action(
+            a_tool, a_name, "release monitoring slot", partial(monitoring.free_tool_id, a_tool), a_events.status
+        )
+    else:
+        report_failure(a_events.status, "Async line timing skipped slot release after incomplete cleanup")
 
 
 @contextmanager
@@ -218,31 +264,28 @@ def _monitor_lines(a_events: _AsyncLineEvents) -> Generator[bool]:
         (event.PY_RETURN, a_events.pause),
         (event.PY_UNWIND, a_events.pause),
     )
-    tool = _claim_monitor()
+    name = f"chekad async lines {id(a_events)}"
+    tool = _claim_monitor(name, a_events.status)
     active = False
-    code = a_events.frame.f_code
     if tool is None:
-        report_failure(a_events.status, "Async line timing skipped because monitoring slots are occupied")
         yield active
     else:
         try:
-            # Registration is auditable and an application hook can reject it.
-            with suppress(Exception):
-                for flag, callback in callbacks:
-                    monitoring.register_callback(tool, flag, callback)
-                monitoring.set_local_events(tool, code, event.LINE | event.PY_RESUME | event.PY_YIELD | event.PY_RETURN)
-                monitoring.set_events(tool, event.PY_THROW | event.PY_UNWIND)
-                active = True
-            if not active:
-                report_failure(a_events.status, "Async line timing could not register monitoring")
+            local = event.LINE | event.PY_RESUME | event.PY_YIELD | event.PY_RETURN
+            actions = (
+                *(
+                    (f"register event {flag}", partial(monitoring.register_callback, tool, flag, callback))
+                    for flag, callback in callbacks
+                ),
+                ("enable local events", partial(monitoring.set_local_events, tool, a_events.code, local)),
+                ("enable global events", partial(monitoring.set_events, tool, event.PY_THROW | event.PY_UNWIND)),
+            )
+            active = all(
+                _monitor_action(tool, name, action, operation, a_events.status) for action, operation in actions
+            )
             yield active
         finally:
-            monitoring.set_events(tool, event.NO_EVENTS)
-            monitoring.set_local_events(tool, code, event.NO_EVENTS)
-            for flag, _ in callbacks:
-                with suppress(Exception):
-                    monitoring.register_callback(tool, flag, None)
-            monitoring.free_tool_id(tool)
+            _clean_monitor(tool, name, a_events, tuple(flag for flag, _ in callbacks))
 
 
 def time_async_lines[**P, R](

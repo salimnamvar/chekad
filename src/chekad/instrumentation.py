@@ -42,18 +42,22 @@ type _Trace = Callable[[FrameType, str, object], _Trace | None]
 
 
 class _LineTrace:
-    def __init__(self, a_code: CodeType, a_sample: Callable[[], int | None], a_monotonic: bool) -> None:
+    def __init__(
+        self, a_code: CodeType, a_owner: object, a_sample: Callable[[], int | None], a_monotonic: bool
+    ) -> None:
         self.code = a_code
+        self.owner = a_owner
         self.sample = a_sample
         self.monotonic = a_monotonic
         self.enabled = True
+        self.blocked_entries = 0
         self.lines: dict[FrameType, tuple[int, int]] = {}
         self.totals: dict[int, tuple[int, int]] = {}
         self.failed = False
 
     def enter(self, a_frame: FrameType, a_event: str, _a_arg: object) -> _Trace | None:
         callback = None
-        if self.enabled and a_event == "call" and a_frame.f_code is self.code:
+        if self.enabled and self.blocked_entries == 0 and a_event == "call" and a_frame.f_code is self.code:
             callback = self.event
         return callback
 
@@ -112,24 +116,35 @@ def profile_lines[**P, R](
 ) -> Callable[P, R]:
     """Accumulate sample deltas between line entry and terminal trace events."""
     code = a_function.__code__
+    wrapper = object()
 
     @wraps(a_function)
     def measured(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
         previous = gettrace()
         trace = None
+        conflict = None
         if previous is None:
-            candidate = _LineTrace(code, a_sample, a_monotonic)
+            candidate = _LineTrace(code, wrapper, a_sample, a_monotonic)
             if _set_thread_trace(candidate.enter):
                 trace = candidate
             else:
                 report_failure(a_status, "Line profiling could not install its thread tracer")
         else:
             owner: object = previous.__self__ if isinstance(previous, MethodType) else None
-            if not isinstance(owner, _LineTrace) or owner.code is not code:
+            if isinstance(owner, _LineTrace) and owner.enabled:
+                if owner.owner is not wrapper:
+                    conflict = owner
+                    conflict.blocked_entries += 1
+                    report_failure(
+                        a_status, "Line profiling skipped because a different wrapper owns the thread tracer"
+                    )
+            else:
                 report_failure(a_status, "Line profiling skipped because a thread tracer is active")
         try:
             result = a_function(*a_args, **a_kwargs)
         finally:
+            if conflict is not None:
+                conflict.blocked_entries -= 1
             if trace is not None:
                 _finish_trace(trace, a_sink, a_status)
         return result

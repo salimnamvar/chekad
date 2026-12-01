@@ -115,3 +115,26 @@ def test_trace_audit_rejection_preserves_exception(a_fail_install: bool, monkeyp
         settrace(previous)
     assert len(diagnostics) == 1
     assert ("install" if a_fail_install else "remove") in diagnostics[0]
+
+
+def test_same_code_nested_wrapper_is_reported_without_extra_hits() -> None:
+    """A different wrapper around identical code must not masquerade as recursion."""
+    outer_samples: list[LineTiming] = []
+    inner_samples: list[LineTiming] = []
+    diagnostics: list[str] = []
+    ticks = iter(range(0, 1000, 10))
+
+    def target(a_depth: int) -> int:
+        if a_depth:
+            value = nested(a_depth - 1)
+        else:
+            value = 9
+            value += 1
+        return value
+
+    nested = time_lines(target, inner_samples.append, a_status=diagnostics.append)
+    outer = time_lines(target, outer_samples.append, a_clock=lambda: next(ticks))
+    assert outer(1) == 10
+    assert not inner_samples
+    assert diagnostics == ["Line profiling skipped because a different wrapper owns the thread tracer"]
+    assert [sample.hits for sample in outer_samples] == [1, 1, 1]

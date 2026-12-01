@@ -75,3 +75,13 @@ the resumed line share its original hit. Results describe the coroutine's own
 frame and include inline work it calls while active. Chekad reserves one of two
 unassigned Python 3.13 monitoring slots for each measured invocation and
 reports a skipped measurement if both slots are in use.
+
+A nested synchronous line wrapper with its own configuration is skipped with a
+diagnostic, even when it wraps the same function. The outer line still includes
+time spent in that call. Recursive calls using the same wrapper keep separate
+frame intervals.
+
+If the host rejects async monitoring setup, the coroutine still runs. Cleanup
+checks slot ownership before each operation and reports rejected operations.
+A slot with incomplete event or callback cleanup is retained to avoid exposing
+stale monitoring state to another tool. Its Chekad callbacks are inert.
