@@ -3,7 +3,6 @@
 title C4 Level 3.1 — Profiling Execution Components
 
 Person(developer, "Developer")
-System_Ext(target, "Target Python Application", "Owns and executes the workload under profile.")
 ContainerDb(store, "Profile Data Store", "Embedded DuckDB database file", "Stores profiling sessions and observations.")
 
 Container_Boundary(profiling, "Profiling Execution") {
@@ -17,8 +16,7 @@ Container_Boundary(profiling, "Profiling Execution") {
 }
 
 Rel_D(developer, runner, "Configures and launches a profiled workload", "CLI")
-Rel_D(target, instrumentation, "Integrates profiling instrumentation", "In-process Python API")
-Rel(runner, target, "Launches workload", "Python runtime")
+Rel_D(developer, instrumentation, "Configures embedded profiling", "In-process Python API")
 Rel(instrumentation, session, "Configures and manages embedded sessions")
 Rel(runner, session, "Configures and manages runner-owned sessions")
 Rel(session, monitor, "Configures targets and registers collector handlers")
@@ -29,7 +27,6 @@ Rel(monitor, timing, "Dispatches timing events", "Execution event interface")
 Rel(monitor, memory, "Dispatches memory collection events", "Execution event interface")
 Rel(recording, store, "Writes sessions and observations", "Embedded DuckDB SQL")
 
-Lay_R(developer, target)
 Lay_R(runner, instrumentation)
 
 SHOW_LEGEND()
