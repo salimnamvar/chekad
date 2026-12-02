@@ -8,17 +8,20 @@ from email.parser import BytesParser
 from pathlib import Path
 
 
-def _metadata(a_data: bytes, a_name: str, a_version: str, a_python: str) -> bool:
+def _metadata(a_data: bytes, a_name: str, a_version: str, a_python: str, a_dependencies: tuple[str, ...]) -> bool:
     metadata = BytesParser().parsebytes(a_data)
     return (
         metadata["Name"] == a_name
         and metadata["Version"] == a_version
         and set(metadata["Requires-Python"].split(",")) == set(a_python.split(","))
+        and {entry for entry in metadata.get_all("Requires-Dist", []) if ";" not in entry} == set(a_dependencies)
         and metadata["License-Expression"] == "Apache-2.0"
     )
 
 
-def _wheel(a_file: Path, a_root: str, a_payload: dict[str, bytes], a_project: tuple[str, str, str]) -> bool:
+def _wheel(
+    a_file: Path, a_root: str, a_payload: dict[str, bytes], a_project: tuple[str, str, str, tuple[str, ...]]
+) -> bool:
     info = f"{a_root}.dist-info"
     generated = {f"{info}/{part}" for part in ("METADATA", "WHEEL", "RECORD", "top_level.txt")}
     with zipfile.ZipFile(a_file) as archive:
@@ -33,7 +36,9 @@ def _wheel(a_file: Path, a_root: str, a_payload: dict[str, bytes], a_project: tu
     return valid
 
 
-def _sdist(a_file: Path, a_root: str, a_payload: dict[str, bytes], a_project: tuple[str, str, str]) -> bool:
+def _sdist(
+    a_file: Path, a_root: str, a_payload: dict[str, bytes], a_project: tuple[str, str, str, tuple[str, ...]]
+) -> bool:
     info = f"src/{a_project[0]}.egg-info"
     metadata_names = ("PKG-INFO", "SOURCES.txt", "dependency_links.txt", "requires.txt", "top_level.txt")
     generated = {
@@ -66,6 +71,7 @@ def main() -> None:
     """Check the two distributions for exact expected source payloads."""
     project = tomllib.loads(Path("pyproject.toml").read_text(encoding="utf-8"))["project"]
     name, version, python_version = (str(project[key]) for key in ("name", "version", "requires-python"))
+    expected_metadata = (name, version, python_version, tuple(str(item) for item in project["dependencies"]))
     root = f"{name}-{version}"
     dist = Path(sys.argv[1])
     wheel = dist / f"{root}-py3-none-any.whl"
@@ -77,8 +83,8 @@ def main() -> None:
     source.update({path: Path(path).read_bytes() for path in ("LICENSE", "README.md", "pyproject.toml", "MANIFEST.in")})
     if (
         set(dist.iterdir()) != {wheel, sdist}
-        or not _wheel(wheel, root, wheel_payload, (name, version, python_version))
-        or not _sdist(sdist, root, source, (name, version, python_version))
+        or not _wheel(wheel, root, wheel_payload, expected_metadata)
+        or not _sdist(sdist, root, source, expected_metadata)
     ):
         raise SystemExit("Distribution contents differ from the expected source and metadata")
     print(f"Verified {wheel.name} and {sdist.name}")

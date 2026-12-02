@@ -16,6 +16,7 @@ LAYERS = {
     "timing": frozenset({"domain", "instrumentation"}),
     "memory": frozenset({"domain", "instrumentation"}),
     "recording": frozenset({"domain"}),
+    "duckdb_recording": frozenset(),
     "analytics": frozenset({"domain"}),
     "visualization": frozenset({"domain", "analytics"}),
     "__init__": frozenset({"domain", "timing", "memory", "recording", "analytics", "visualization"}),

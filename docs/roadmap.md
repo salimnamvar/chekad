@@ -1,18 +1,13 @@
 # Development and first release roadmap
 
-Advance in sequence through approved PRs to develop. The initial branch order preserves measurement contracts before engines and keeps presentation until stable records and analytics exist. Recording can be designed alongside domain work but should be implemented after sample shape has been tested by both measurement features.
+[Issue #4](https://github.com/salimnamvar/chekad/issues/4) sets the implementation sequence. The baseline at `a28a7c6` includes foundation, scoped timing and memory, JSON Lines, summaries and call statistics from PRs #1–#3. Each feature begins on integrated develop and advances through technical acceptance and CI.
 
-| Branch | Purpose and inputs | Activities and outputs | Acceptance and required verification | Dependencies and risks |
-| --- | --- | --- | --- | --- |
-| feature/foundation | Establish maintenance infrastructure using reference engineering practices | Create package, environment, tests, hooks, assessment and workflows | Local quality, artifact inspection and reviewed CI | GitHub owner settings and legacy rights still pending |
-| feature/domain | Stabilize contracts using architecture proposals and sample needs | Add immutable measurement values, units, identifiers, status contracts and configuration | Deterministic valid and invalid boundary tests with preserved diagnostics and skipped stages | Foundation approval; avoid speculative schemas |
-| feature/timing-profiling | Measure functions and lines using domain contracts | Implement instrumented sync and async invocation, explicit session lifetime and hit accounting | Validate descriptors, metadata, return lines, recursion, concurrency, cancellation, trace restoration and exact fake-clock units | Domain approval; runtime conflicts and overhead |
-| feature/memory-profiling | Measure selected memory quantities using domain contracts and backend prototype | Implement scoped sampling and verified object sizing where feasible | Known byte deltas, deletion, sharing, exception safety and concurrency limits | Domain and instrumentation decisions; attribution and optional backend compatibility |
-| feature/recording | Persist both measurement types | Implement versioned JSON Lines and explicit reader/writer lifecycle | Round trip, unsupported version, corrupt tail, operational failure, concurrent writer policy and throughput | Stable measurement fields; schema evolution and partial writes |
-| feature/analytics | Derive repeatable summaries from typed records | Add descriptive statistics, hotspot ranking, bounded trends and historical comparisons | Known slopes, mixed-unit rejection, edge cases and scaling benchmark | Domain and recording approval; time bases and large input cost |
-| feature/visualization-cli | Present results using accepted records and analytics | Compose CLI and add optional headless rendering | Source CLI integration, headless core, output smoke tests and clear failures | Analytics approval; optional backend packaging and resource ownership |
-| release/0.1.0 | Release the approved integrated scope | Finalize changelog, benchmarks, artifacts and release PR; publish from approved master tag | CI, maintainer signoff, distribution inspection and PyPI hash and resolution verification | All release-scope features, IP and name clearance, OIDC and branch protections |
+| Milestone | Deliverable |
+| --- | --- |
+| `feature/duckdb-recording` | Typed, versioned DuckDB sessions and measurement batches, explicit completeness, executable readback and workload measurements |
+| `feature/execution-monitoring` | Scoped monitoring across functions, coroutines, generators and async generators, with invocation and context isolation and selectable event detail |
+| `feature/profiling-api` | Consistent decorators and context managers, combined timing and memory, class and descriptor support and documented attribution |
+| `feature/historical-analytics` | DuckDB-backed comparisons, hotspots, percentiles and timestamp-based trends with documented query semantics |
+| `feature/competitive-benchmarks` | Reproducible like-for-like comparisons and measured optimizations |
 
-## Benchmark plan
-
-For timing, run repeated identical workloads with instrumentation disabled and enabled in the same environment, saving absolute nanoseconds per operation and relative overhead. Exercise synchronous calls, dense line events and coroutine suspensions separately. For memory, record peak and delta bytes under controlled allocation and graph workloads. For recording, measure records per second and file size. For analytics, measure runtime and peak memory across increasing record counts. Preserve Python and platform versions, workload parameters, sample counts and raw results. Baselines and instrumentation results begin with the corresponding feature milestones.
+Validate recording with repeated baseline and instrumented workloads. Measure throughput, elapsed overhead, peak RSS, file size and retrieval latency, and report observed scale against the historical approximately 100 GB workload. Release requires verified product coverage, successful distribution checks and explicit owner approval.
