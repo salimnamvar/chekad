@@ -3,14 +3,14 @@ Performance profiling and analytics toolkit for Python applications.
 
 Chekad takes its name from the Achomi word **چِکَد**, associated with quantification: how much or how many. The project aims to make Python performance measurements reproducible and usable in automated analysis, with minimal impact on the measured application.
 
-## Foundation preview
+## Function timing
 
-The Python package can be imported and its command-line entry point displays help. Timing, memory measurements, recording, analytics and reporting are planned in the [roadmap](docs/roadmap.md). The [architecture](docs/architecture.md) describes the proposed measurement semantics and limitations.
+Time synchronous functions, bound methods and coroutines in integer nanoseconds. See the [API guide](docs/api.md) for measurement semantics.
 
 ```bash
 conda env create -f environment.yml
 scripts/bootstrap.sh
-PYTHONPATH=src conda run --no-capture-output -n chekad python -m chekad --help
+PYTHONPATH=src conda run --no-capture-output -n chekad python examples/function_timing.py
 ```
 
 Once version 0.1.0 is published, install it from the official index with `python -m pip install --index-url https://pypi.org/simple chekad==0.1.0`.
