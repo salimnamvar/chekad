@@ -1,24 +1,30 @@
-@startuml
-!include <C4/C4_Container>
-title C4 Level 2 — Chekad Containers
+@startuml Chekad_Containers
 
-Person(developer, "Developer")
+!include <C4/C4_Container>
+
+title Chekad - Container Diagram
+
+Person(developer, "Python Developer")
 Person(analyst, "Performance Analyst")
-System_Ext(target, "Target Python Application", "Owns and executes the workload under profile.")
+
+System_Ext(application, "Python Application")
 
 System_Boundary(chekad, "Chekad") {
-  Container(profiling, "Profiling Execution", "Python runtime / runner", "Runs instrumentation in the workload process and coordinates measurement and recording.")
-  Container(analysis, "Analysis Application", "Python CLI / API", "Queries stored profiles, analyzes performance, and presents results.")
-  ContainerDb(store, "Profile Data Store", "Embedded DuckDB database file", "Stores profiling sessions and observations.")
+
+    Container(runtime, "Chekad Runtime", "Python Library / CLI", "Instruments, measures, records, analyzes and visualizes application performance.")
+
+    ContainerDb(datastore, "Profile Data Store", "DuckDB", "Stores profiling measurements and execution metadata.")
+
 }
 
-Rel(developer, profiling, "Configures and runs profiling through the runner", "CLI")
-Rel(developer, target, "Configures embedded instrumentation", "Python source")
-Rel_D(target, profiling, "Integrates profiling instrumentation", "In-process Python API")
-Rel_U(profiling, target, "Launches the workload through the runner", "Python runtime")
-Rel(profiling, store, "Writes sessions and observations", "Embedded DuckDB SQL")
-Rel(analyst, analysis, "Queries and visualizes historical profiles", "CLI / Python API")
-Rel(analysis, store, "Queries stored profiles", "Embedded DuckDB SQL")
+Rel(developer, runtime, "Configures and runs profiling", "Python API / CLI")
+
+Rel(analyst, runtime, "Analyzes and visualizes profiles", "Python API / CLI")
+
+Rel(application, runtime, "Uses embedded instrumentation", "Python API")
+
+Rel(runtime, datastore, "Records and retrieves profiling data", "SQL")
 
 SHOW_LEGEND()
+
 @enduml

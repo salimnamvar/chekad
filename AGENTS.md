@@ -5,7 +5,7 @@ Chekad measures and analyzes Python execution and memory while preserving host b
 Before implementing, reviewing or modifying code, inspect the branch, HEAD and worktree, then explicitly open the applicable rules below. Agents must load these files themselves. Apply the same standards to human and AI contributions.
 
 - Python changes and reviews require [safe coding](.agent/rules/python-safe-coding.md), [code quality](.agent/rules/code-quality.md) and [testing](.agent/rules/testing.md).
-- Architectural or dependency changes require [architecture rules](.agent/rules/architecture.md) and the [profiling components](docs/c4/03-1-profiling-execution-components.puml) and [analysis components](docs/c4/03-2-analysis-application-components.puml).
+- Architectural or dependency changes require [architecture rules](.agent/rules/architecture.md) and the [component model](docs/c4/03-components.puml).
 - Local execution requires [environment rules](.agent/rules/environment.md).
 - Branches, commits and pull requests require [Git workflow](.agent/rules/git-workflow.md).
 - Follow the relevant workflow for [feature development](.agent/workflows/feature-development.md), [code review](.agent/workflows/code-review.md) or [release](.agent/workflows/release.md).

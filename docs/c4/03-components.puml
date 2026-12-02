@@ -1,0 +1,68 @@
+@startuml Chekad_Components
+
+!include <C4/C4_Component>
+
+title Chekad - Component Diagram
+
+Person(developer, "Python Developer")
+Person(analyst, "Performance Analyst")
+
+System_Ext(application, "Python Application")
+
+ContainerDb(datastore, "Profile Data Store", "DuckDB")
+
+Container_Boundary(runtime, "Chekad Runtime") {
+
+    Component(instrumentation, "Instrumentation Interface", "Python API / CLI", "Provides decorators, context managers and application runners.")
+
+    Component(session, "Profiling Session", "Python", "Manages profiling configuration and lifecycle.")
+
+    Component(monitor, "Execution Monitor", "Python", "Monitors selected targets and execution lifecycle events.")
+
+    Component(timing, "Timing Collector", "Python", "Collects execution timing and call statistics.")
+
+    Component(memory, "Memory Collector", "Python", "Collects memory and object measurements.")
+
+    Component(recorder, "Recorder", "Python", "Buffers and persists profiling measurements.")
+
+    Component(analysis, "Analysis Interface", "Python API / CLI", "Provides access to profiling analysis and visualization.")
+
+    Component(analytics, "Analytics", "Python", "Calculates statistics, trends and performance comparisons.")
+
+    Component(visualization, "Visualization", "Python", "Presents analytical results through reports and charts.")
+
+}
+
+Rel(developer, instrumentation, "Configures and runs profiling")
+
+Rel(application, instrumentation, "Uses profiling interfaces")
+
+Rel(analyst, analysis, "Requests performance analysis")
+
+Rel(instrumentation, session, "Manages profiling sessions")
+
+Rel(session, monitor, "Configures execution monitoring")
+
+Rel(session, recorder, "Manages recording lifecycle")
+
+Rel(monitor, timing, "Dispatches execution events")
+
+Rel(monitor, memory, "Dispatches execution events")
+
+Rel(timing, recorder, "Submits timing measurements", "Measurement sink")
+
+Rel(memory, recorder, "Submits memory measurements", "Measurement sink")
+
+Rel(recorder, datastore, "Persists profiling measurements", "SQL")
+
+Rel(analysis, analytics, "Requests analytical results")
+
+Rel(analysis, visualization, "Requests visual reports")
+
+Rel(visualization, analytics, "Consumes analytical results")
+
+Rel(analytics, datastore, "Retrieves profiling measurements", "SQL")
+
+SHOW_LEGEND()
+
+@enduml
