@@ -1,0 +1,36 @@
+@startuml
+!include <C4/C4_Component>
+title C4 Level 3.1 — Profiling Execution Components
+
+Person(developer, "Developer")
+System_Ext(target, "Target Python Application", "Owns and executes the workload under profile.")
+ContainerDb(store, "Profile Data Store", "Embedded DuckDB database file", "Stores profiling sessions and observations.")
+
+Container_Boundary(profiling, "Profiling Execution") {
+  Component(instrumentation, "Instrumentation API", "Python decorators / context managers", "Lets applications select and instrument profiling targets.")
+  Component(runner, "Application Runner", "Python CLI", "Launches a target application with profiling configured.")
+  Component(session, "Profiling Session", "Python", "Owns session configuration and lifecycle and coordinates monitoring, collection, and recording.")
+  Component(monitor, "Execution Monitoring", "Python runtime hooks", "Selects and binds targets and manages the shared execution-event lifecycle.")
+  Component(timing, "Timing Collector", "Python", "Measures execution intervals and counts.")
+  Component(memory, "Memory Collector", "Python", "Measures memory usage and sizes of objects and attributes.")
+  Component(recording, "Recording", "Python", "Buffers observations within a bound and persists batches durably.")
+}
+
+Rel_D(developer, runner, "Configures and launches a profiled workload", "CLI")
+Rel_D(target, instrumentation, "Integrates profiling instrumentation", "In-process Python API")
+Rel(runner, target, "Launches workload", "Python runtime")
+Rel(instrumentation, session, "Configures and manages embedded sessions")
+Rel(runner, session, "Configures and manages runner-owned sessions")
+Rel(session, monitor, "Configures targets and registers collector handlers")
+Rel(session, timing, "Configures timing and supplies a measurement sink")
+Rel(session, memory, "Configures memory measurement and supplies a measurement sink")
+Rel(session, recording, "Manages recording lifecycle and obtains the measurement sink")
+Rel(monitor, timing, "Dispatches timing events", "Execution event interface")
+Rel(monitor, memory, "Dispatches memory collection events", "Execution event interface")
+Rel(recording, store, "Writes sessions and observations", "Embedded DuckDB SQL")
+
+Lay_R(developer, target)
+Lay_R(runner, instrumentation)
+
+SHOW_LEGEND()
+@enduml

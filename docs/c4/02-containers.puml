@@ -1,23 +1,24 @@
 @startuml
 !include <C4/C4_Container>
-title C4 Level 2 — Chekad containers
+title C4 Level 2 — Chekad Containers
 
-Person(dev, "Python developer")
-Person(analyst, "Performance analyst")
-System_Ext(host, "Host Python application")
+Person(developer, "Developer")
+Person(analyst, "Performance Analyst")
+System_Ext(target, "Target Python Application", "Owns and executes the workload under profile.")
 
 System_Boundary(chekad, "Chekad") {
-  Container(runtime, "Profiling runtime", "Embedded Python library", "Runs inside the host process and emits typed observations.")
-  ContainerDb(db, "Local recording", "DuckDB file", "Stores committed observations and session completeness.")
+  Container(profiling, "Profiling Execution", "Python runtime / runner", "Runs instrumentation in the workload process and coordinates measurement and recording.")
+  Container(analysis, "Analysis Application", "Python CLI / API", "Queries stored profiles, analyzes performance, and presents results.")
+  ContainerDb(store, "Profile Data Store", "Embedded DuckDB database file", "Stores profiling sessions and observations.")
 }
-Container_Ext(reader, "File analysis execution", "Caller-owned query process", "Queries the local file after the writer closes.")
 
-Rel(dev, host, "Runs workload")
-Rel(host, runtime, "Profiles selected execution", "In-process Python API")
-Rel(runtime, db, "Commits bounded batches at caller boundaries", "DuckDB")
-Rel(analyst, runtime, "Analyzes in-memory values", "In-process Python API")
-Rel(analyst, reader, "Selects recorded sessions and metrics")
-Rel(reader, db, "Reads committed data", "DuckDB SQL")
+Rel(developer, profiling, "Configures and runs profiling through the runner", "CLI")
+Rel(developer, target, "Configures embedded instrumentation", "Python source")
+Rel_D(target, profiling, "Integrates profiling instrumentation", "In-process Python API")
+Rel_U(profiling, target, "Launches the workload through the runner", "Python runtime")
+Rel(profiling, store, "Writes sessions and observations", "Embedded DuckDB SQL")
+Rel(analyst, analysis, "Queries and visualizes historical profiles", "CLI / Python API")
+Rel(analysis, store, "Queries stored profiles", "Embedded DuckDB SQL")
 
 SHOW_LEGEND()
 @enduml
