@@ -1,6 +1,7 @@
 """Profile a workload and query its saved timings using Python 3.13."""
 
 import argparse
+from os import getpid
 from pathlib import Path
 from resource import RUSAGE_SELF, getrusage
 from threading import get_ident
@@ -9,14 +10,20 @@ from uuid import uuid4
 
 import duckdb
 
-from chekad.domain import FunctionTiming
-from chekad.duckdb_recording import DuckDBRecorder, Measurement
+from chekad.domain import ExecutionContext, FunctionTiming, RegularTimingObservation, SourceTarget, TargetKind
+from chekad.duckdb_recording import DuckDBRecorder
 from chekad.timing import time_function
 
 
 def workload() -> int:
     """Run a short application operation."""
     return sum(range(100))
+
+
+def require_success(a_status: str) -> None:
+    """Stop the command-line example when recording fails."""
+    if a_status != "success":
+        raise SystemExit(a_status)
 
 
 def run(a_path: Path, a_count: int) -> None:
@@ -31,24 +38,20 @@ def run(a_path: Path, a_count: int) -> None:
     if recorder is None:
         raise SystemExit(msg)
     diagnostics: list[str] = []
-    thread = get_ident()
+    context = ExecutionContext(getpid(), get_ident())
+    target = SourceTarget(TargetKind.FUNCTION, f"{workload.__module__}.{workload.__qualname__}", "example-v1")
 
     def record(a_timing: FunctionTiming) -> None:
-        observation = Measurement(
-            a_timing.function,
-            "example-v1",
-            uuid4(),
-            None,
-            thread,
-            None,
-            time_ns(),
-            "elapsed",
-            "ns",
-            "inclusive monotonic elapsed",
-            "function",
-            a_timing.elapsed_ns,
+        status, observation = RegularTimingObservation.from_timing(
+            a_timing,
+            a_session=recorder.session,
+            a_invocation=uuid4(),
+            a_target=target,
+            a_context=context,
+            a_captured_ns=time_ns(),
         )
-        status, _ = recorder.append(observation)
+        if observation is not None:
+            status, _ = recorder.append_timing(observation)
         if status != "success":
             diagnostics.append(status)
 
@@ -61,12 +64,10 @@ def run(a_path: Path, a_count: int) -> None:
                 raise SystemExit(diagnostics[0])
             if (index + 1) % capacity == 0:
                 msg, _ = recorder.flush()
-                if msg != "success":
-                    raise SystemExit(msg)
+                require_success(msg)
     finally:
         msg, _ = recorder.close()
-    if msg != "success":
-        raise SystemExit(msg)
+    require_success(msg)
     elapsed = perf_counter() - started
 
     with duckdb.connect(str(a_path), read_only=True, config={"threads": 1}) as connection:

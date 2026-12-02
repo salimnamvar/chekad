@@ -1,0 +1,116 @@
+@startuml
+title Common profiling domain
+hide empty members
+class Session <<entity>> {
+  session ID
+  owner process
+  opened epoch ns
+  completeness
+}
+class Invocation <<entity>> {
+  invocation ID
+  execution model
+  outcome and completeness, when known
+}
+class Target <<immutable value>> {
+  kind
+  qualified identity
+  source identity or lifetime-scoped object identity
+}
+class Source <<immutable value>> {
+  revision, location, line
+}
+class ExecutionContext <<immutable value>> {
+  process, thread, optional task
+}
+class Metric <<immutable value>> {
+  resource, kind, unit, signedness
+  attribution, collection method, detail
+}
+class Observation <<immutable value>> {
+  capture epoch ns
+  optional monotonic interval or sequence
+  availability and typed value
+}
+enum TargetKind {
+  application
+  package
+  module
+  class
+  function
+  method
+  block
+  line
+  object
+  attribute
+}
+enum ExecutionModel {
+  regular
+  coroutine
+  generator
+  async_generator
+}
+enum Outcome {
+  returned
+  raised
+  cancelled
+  closed
+  abandoned
+}
+enum Availability {
+  measured
+  unavailable
+  unsupported
+}
+enum Detail {
+  event
+  invocation aggregate
+  snapshot
+}
+enum Attribution {
+  invocation
+  line
+  process
+  object graph
+}
+Session "1" -- "0..*" Invocation
+Session "1" -- "0..*" Observation
+Invocation "0..1 parent" <-- "0..* children" Invocation
+Invocation "0..1" <-- "0..*" Observation
+Invocation --> ExecutionModel
+Invocation --> Outcome
+Invocation --> Target
+Observation --> Target
+Observation --> ExecutionContext
+Observation --> Metric
+Observation --> Availability
+Metric --> Detail
+Metric --> Attribution
+Target --> TargetKind
+Target --> "0..1" Source
+
+note bottom of Target
+  Containers select or aggregate executable children.
+  A line or block belongs to executable code in a revision.
+  Object and attribute snapshots have no invocation or execution model.
+  Object identity is scoped to its lifetime within a session.
+end note
+note bottom of Metric
+  Timing uses integer ns. Wall spans suspension, active sums resumed
+  segments, suspended covers intervening gaps, and CPU uses a CPU clock.
+  Inclusive contains nested work. Exclusive subtracts measured child
+  intervals under the same clock and accounting scope. Counts use integers.
+  Traced current/peak, RSS and shallow/deep size use unsigned byte values.
+  Allocation and attribute deltas are signed bytes. Exact allocation/free
+  events require a backend that observes them. Process-wide samples
+  retain process attribution, including during coroutine execution.
+end note
+note bottom of Observation
+  Detail can be event, per-invocation aggregate or snapshot.
+  An unavailable or unsupported value is absent. A measured zero is present.
+  A parent invocation must belong to the same session.
+  First slice adapts one inclusive monotonic wall duration per regular call.
+  The existing sample carries duration only, so interval endpoints and
+  outcome are unknown. Source revision is supplied by the caller.
+end note
+@enduml

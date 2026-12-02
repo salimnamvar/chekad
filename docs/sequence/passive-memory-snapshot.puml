@@ -1,0 +1,22 @@
+@startuml
+title Passive memory snapshot — explicit object scope
+actor Caller
+participant "Snapshot collector" as Memory
+participant "Reachable object graph" as Graph
+participant "Caller-owned sink" as Sink
+
+Caller -> Memory : request size of explicit roots
+Memory -> Graph : enumerate supported reachable values
+loop Each distinct identity in the selected graph
+  Graph --> Memory : shallow size and supported children
+  Memory -> Memory : add bytes once and track visited identity
+end
+Memory --> Caller : status and total bytes
+opt Caller selects recording
+  Caller -> Sink : snapshot with session, capture time and lifetime-scoped target
+  note over Sink
+    No invocation or execution model applies.
+    This describes the common recording contract for snapshots.
+  end note
+end
+@enduml

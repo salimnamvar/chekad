@@ -1,0 +1,16 @@
+@startuml
+!include <C4/C4_Context>
+title C4 Level 1 — Chekad system context
+
+Person(dev, "Python developer", "Selects workloads and configures measurement.")
+Person(analyst, "Performance analyst", "Investigates hotspots and compares runs.")
+System(chekad, "Chekad", "Measures execution and memory, retains observations, and summarizes performance.")
+System_Ext(host, "Host Python application", "Owns the workload and its runtime behavior.")
+
+Rel(dev, host, "Runs selected workloads")
+Rel(dev, chekad, "Configures targets, resources and sinks")
+Rel(host, chekad, "Invokes embedded profiling")
+Rel(analyst, chekad, "Retrieves and analyzes observations")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,35 @@
+@startuml
+!include <C4/C4_Component>
+title C4 Level 3 — Profiling runtime components
+
+System_Ext(host, "Host Python application")
+ContainerDb(db, "Local recording", "DuckDB file")
+
+Container_Boundary(runtime, "Profiling runtime") {
+  Component(api, "Public API / runner", "Python", "Lets the caller compose collectors with sinks and own flush and close.")
+  Component(hooks, "Instrumentation", "Python runtime hooks", "Binds targets and owns scoped event registration and cleanup.")
+  Component(timing, "Timing", "Python", "Measures elapsed intervals, line hits and call statistics.")
+  Component(memory, "Memory", "Python", "Samples traced allocations or measures reachable object size.")
+  Component(domain, "Domain", "Python value objects", "Owns identity and metric contracts independently of runtime backends and SQL.")
+  Component(recording, "Recording", "Python", "Encodes interchange records or stages bounded durable batches.")
+  Component(analytics, "Analytics", "Python", "Aggregates comparable observations and calculates trends.")
+  Component(visualization, "Visualization", "Python", "Presents hotspot summaries.")
+}
+
+Rel(host, api, "Selects targets and sinks")
+Rel(api, timing, "Wraps selected execution")
+Rel(api, memory, "Configures samples")
+Rel(api, recording, "Owns recording lifecycle")
+Rel(api, analytics, "Requests summaries")
+Rel(api, visualization, "Requests reports")
+Rel(timing, hooks, "Uses binding and scoped runtime events")
+Rel(memory, hooks, "Uses scoped line events")
+Rel(timing, domain, "Emits timing values")
+Rel(memory, domain, "Emits sampled values")
+Rel(recording, domain, "Maps values at the storage boundary")
+Rel(analytics, domain, "Aggregates comparable values")
+Rel(visualization, analytics, "Uses hotspot rankings")
+Rel(recording, db, "Commits rows with session progress")
+
+SHOW_LEGEND()
+@enduml

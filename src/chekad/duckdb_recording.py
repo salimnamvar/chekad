@@ -12,6 +12,8 @@ from uuid import UUID, uuid4
 
 import duckdb
 
+from chekad.domain import RegularTimingObservation
+
 type MeasurementKind = Literal[
     "elapsed",
     "hits",
@@ -168,6 +170,42 @@ class DuckDBRecorder:
                 self._rejected += 1
             else:
                 self._pending.append(a_measurement)
+        return msg, None
+
+    def append_timing(self, a_observation: RegularTimingObservation) -> tuple[str, None]:
+        """Map a regular function timing to the version-one recording columns."""
+        msg = self._status()
+        if msg == "success":
+            if a_observation.session != self._session or a_observation.context.process != self._owner[0]:
+                msg = "Timing observation belongs to another session or process"
+            elif (
+                max(a_observation.captured_ns, a_observation.elapsed_ns) >= 2**63
+                or a_observation.context.thread >= 2**64
+                or (a_observation.target.line or 0) >= 2**31
+            ):
+                msg = "Timing observation exceeds DuckDB version-one integer bounds"
+                self._rejected += 1
+            else:
+                target = a_observation.target
+                msg, _ = self.append(
+                    Measurement(
+                        target.name,
+                        target.revision,
+                        a_observation.invocation,
+                        a_observation.parent,
+                        a_observation.context.thread,
+                        a_observation.context.task,
+                        a_observation.captured_ns,
+                        "elapsed",
+                        "ns",
+                        a_observation.metric.value,
+                        "function",
+                        a_observation.elapsed_ns,
+                        target.file,
+                        target.line,
+                        target.kind if target.kind == "method" else None,
+                    )
+                )
         return msg, None
 
     def _write_batch(self) -> None:

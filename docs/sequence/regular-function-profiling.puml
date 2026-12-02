@@ -1,0 +1,29 @@
+@startuml
+title Regular function timing and recording
+actor Caller
+participant "Timing wrapper" as Timing
+participant "Monotonic clock" as Clock
+participant "Host function" as Host
+participant "Caller-owned sink / domain adapter" as Sink
+participant "Bounded recorder" as Recorder
+database DuckDB as DB
+Caller -> Recorder : open session
+Caller -> Timing : invoke bound function
+Timing -> Clock : sample start
+Timing -> Host : run original call
+Host --> Timing : return or raise
+Timing -> Clock : sample end on exit
+alt valid monotonic interval
+  Timing -> Sink : FunctionTiming(name, elapsed ns)
+  Sink -> Sink : validate regular timing observation with session,\nsource revision, context and epoch capture time
+  Sink -> Recorder : stage mapped observation
+  Recorder --> Sink : accepted or explicit failure
+else clock failure or backwards interval
+  Timing -> Caller : diagnostic
+end
+Timing --> Caller : original return or exception
+Caller -> Recorder : flush / close outside callback
+Recorder -> DB : transaction commits batch and progress
+Recorder -> DB : finalize completeness on close
+Caller -> DB : read committed session and aggregate elapsed durations
+@enduml

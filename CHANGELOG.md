@@ -4,4 +4,4 @@
 
 - Establish the typed Python 3.13 package and the source CLI help entry point.
 - Add shared quality checks, tracked hooks, artifact validation and release workflows.
-- Document the target architecture, legacy assessment and staged roadmap.
+- Version the system contracts in PlantUML and adapt regular function timings to the shared domain and bounded DuckDB recorder.

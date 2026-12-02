@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+actor Analyst
+rectangle Chekad {
+  usecase "Retrieve committed observations" as Read
+  usecase "Check capture completeness" as Check
+  usecase "Compare comparable metrics" as Compare
+  usecase "Rank hotspots or estimate trends" as Summarize
+  usecase "Display or export results" as Display
+}
+Analyst --> Read
+Analyst --> Compare
+Analyst --> Summarize
+Analyst --> Display
+Read ..> Check : <<include>>
+note bottom of Compare
+  Filter by target, revision, execution model and metric.
+  Keep missing values distinct from measured zero.
+  Trend slopes use original sample positions or ordered timestamps.
+end note
+@enduml

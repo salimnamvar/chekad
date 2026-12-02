@@ -1,0 +1,19 @@
+@startuml
+title Bounded recording session lifecycle
+[*] --> Open : allocate session and claim owner
+Open --> Open : append in memory / flush commits rows and progress
+Open --> Loss : capacity exceeded / count rejected observation
+Loss --> Loss : flush accepted observations / preserve rejection count
+Open --> Sealed : write failure / attempt rollback
+Loss --> Sealed : write failure / attempt rollback
+Open --> Complete : close flushes all accepted observations
+Loss --> Incomplete : close finalizes recorded loss
+Sealed --> Incomplete : close attempts to persist failure
+Open --> Unfinalized : interruption or finalization failure
+Loss --> Unfinalized : interruption or finalization failure
+Sealed --> Unfinalized : interruption or finalization failure
+note bottom of Unfinalized
+  The durable state can remain open. Committed batches
+  remain readable and the uncommitted tail is unknown.
+end note
+@enduml

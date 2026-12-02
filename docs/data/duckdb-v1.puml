@@ -1,0 +1,39 @@
+@startuml
+title Physical DuckDB mapping — schema version 1
+entity chekad_schema {
+  * version : INTEGER PK
+}
+entity chekad_sessions {
+  * session : UUID PK
+  --
+  process, started_ns : BIGINT
+  committed, rejected : BIGINT
+  state : ENUM(open, complete, incomplete)
+}
+entity chekad_measurements {
+  * session : UUID
+  * sequence : BIGINT
+  --
+  target, source_version : VARCHAR
+  invocation, parent : UUID nullable
+  thread : UBIGINT
+  task : VARCHAR nullable
+  timestamp_ns : BIGINT
+  kind, unit, scope : ENUM
+  semantics : VARCHAR
+  value : BIGINT
+  source_file, subject : VARCHAR nullable
+  line : INTEGER nullable
+}
+chekad_sessions ||..o{ chekad_measurements : writer-owned association
+note bottom of chekad_measurements
+  Version 1 flattens invocation and target fields. The writer assigns
+  sequence and commits rows with session progress atomically.
+  The regular slice maps to function / elapsed / ns with inclusive
+  monotonic semantics. Process comes from session; the typed adapter
+  supplies thread, revision and optional source location.
+  Method timings use function scope with subject = method.
+  The regular execution model is implied by this adapter; the schema has
+  no dedicated execution-model, outcome or monotonic endpoint columns.
+end note
+@enduml
