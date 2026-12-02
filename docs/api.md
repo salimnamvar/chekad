@@ -85,3 +85,53 @@ If the host rejects async monitoring setup, the coroutine still runs. Cleanup
 checks slot ownership before each operation and reports rejected operations.
 A slot with incomplete event or callback cleanup is retained to avoid exposing
 stale monitoring state to another tool. Its Chekad callbacks are inert.
+
+## Call statistics
+
+`chekad.timing.profile_calls(function, sink)` collects deterministic
+`cProfile` call statistics for one synchronous invocation, including Python
+functions and builtins. Each entry includes total and recursive call counts,
+self time, and cumulative time in nanoseconds. Timing includes profiling
+overhead, and Python entries include code location. The wrapper skips collection
+when another profiler is active and can report that through its status sink.
+
+Run `PYTHONPATH=src scripts/environment.sh python examples/call_statistics.py`.
+
+`chekad.timing.profile_class(Class, sink)` instruments a plain class in place
+and returns a message-first status and the original class. It wraps directly
+defined synchronous instance methods, static methods, class methods and
+`__init__`. Inherited or custom descriptors, other special methods, and
+coroutine and generator methods are outside this API's scope. Calls nested
+under an existing session contribute to that session's call statistics.
+
+`chekad.memory.deep_size(roots)` traverses built-in dicts, lists, tuples, sets,
+frozensets and deques from explicit roots. It uses shallow Python object sizes
+for each unique reachable identity and terminates on cycles. Other objects are
+sized as leaves. Measure stable graphs, and interpret the result as reachable
+Python object bytes.
+
+`chekad.memory.measure_attribute_changes(function, instance, sink)` compares
+the reachable sizes of attributes in an explicit object's instance dictionary.
+New and removed attributes have an absent side and a signed byte delta. Each
+attribute measures its own reachable graph, so independent attribute sizes can
+overlap. The before and after totals count shared objects once across all roots.
+Slots and properties are outside this measurement.
+
+`chekad.analytics.estimate_trend(samples, a_positions=positions)` returns
+an exact Theil–Sen slope for two to 512 observations. Supply strictly increasing
+timestamps for a rate per timestamp unit, or omit positions for change per
+sample index. The bound limits the cost of calculating all pairwise slopes.
+
+`chekad.visualization.render_hotspots_svg(records)` returns a standalone SVG
+bar chart. It uses the same line hotspot ranking as the text report and
+requires no GUI or plotting dependency. Pass an output path to
+`examples/line_report.py` to save the chart from a real profiling run.
+
+For a Python function with a code object, call statistics include the entries
+reachable from its call graph root. This excludes profiler teardown functions
+outside the target's execution.
+
+Use call statistics for single-threaded workloads. Python 3.13 cProfile uses
+interpreter-wide monitoring and may include activity from other threads.
+If native cleanup is rejected, Chekad attempts to disable event dispatch,
+retains the claimed slot when callbacks may remain, and reports the failure.

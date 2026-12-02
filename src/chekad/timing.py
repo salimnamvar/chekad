@@ -2,13 +2,14 @@
 
 from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager, suppress
+from cProfile import Profile
 from functools import partial, wraps
-from inspect import currentframe
-from sys import monitoring
+from inspect import currentframe, isasyncgenfunction, iscoroutinefunction, isgeneratorfunction
+from sys import getprofile, monitoring
 from time import perf_counter_ns
-from types import CodeType, FrameType
+from types import CodeType, FrameType, FunctionType
 
-from chekad.domain import FunctionTiming, LineTiming
+from chekad.domain import CallProfile, CallStatistics, FunctionTiming, LineTiming
 from chekad.instrumentation import NamedFunction, PythonFunction, profile_lines, report_failure
 
 type TimingSink = Callable[[FunctionTiming], None]
@@ -333,3 +334,169 @@ def time_async_lines[**P, R](
         return result
 
     return timed
+
+
+def _start_call_profile(a_status: StatusSink | None) -> Profile | None:
+    profiler = None
+    message = "Call profiling could not start cProfile"
+    with suppress(Exception):
+        if getprofile() is not None or monitoring.get_tool(monitoring.PROFILER_ID) is not None:
+            message = "Call profiling skipped because a profiler is active"
+        else:
+            candidate = Profile()
+            candidate.enable()
+            profiler = candidate
+    if profiler is None:
+        report_failure(a_status, message)
+    return profiler
+
+
+def _call_statistics(a_profiler: Profile, a_root: CodeType | None) -> tuple[CallStatistics, ...]:
+    stats = {entry.code: entry for entry in a_profiler.getstats()}
+    seen: set[CodeType | str] = set()
+    pending: list[CodeType | str] = [a_root] if a_root is not None else list(stats)
+    entries: list[CallStatistics] = []
+    while pending:
+        code = pending.pop()
+        info = stats.get(code)
+        if code not in seen and info is not None:
+            seen.add(code)
+            if a_root is not None and info.calls:
+                pending.extend(call.code for call in info.calls)
+            function = code.co_qualname if isinstance(code, CodeType) else code
+            filename = code.co_filename if isinstance(code, CodeType) else None
+            line = code.co_firstlineno if isinstance(code, CodeType) else None
+            entries.append(
+                CallStatistics(
+                    function,
+                    filename,
+                    line,
+                    info.callcount,
+                    info.reccallcount,
+                    round(info.inlinetime * 1_000_000_000),
+                    round(info.totaltime * 1_000_000_000),
+                )
+            )
+    return tuple(sorted(entries, key=lambda a_entry: (-a_entry.cumulative_ns, a_entry.function)))
+
+
+def _end_call_profile(
+    a_profiler: Profile,
+    a_target: str,
+    a_root: CodeType | None,
+    a_sink: Callable[[CallProfile], None],
+    a_status: StatusSink | None,
+) -> None:
+    tool = monitoring.PROFILER_ID
+    disabled = False
+    with suppress(Exception):
+        if monitoring.get_tool(tool) == "cProfile":
+            a_profiler.disable()
+            disabled = True
+    if not disabled:
+        # A rejected native callback unregister can leave cProfile's events enabled.
+        # Disable dispatch while retaining the slot because native callbacks may remain.
+        with suppress(Exception):
+            if monitoring.get_tool(tool) == "cProfile":
+                monitoring.set_events(tool, monitoring.events.NO_EVENTS)
+        report_failure(a_status, "Call profiling could not stop its cProfile session")
+    else:
+        delivered = False
+        with suppress(Exception):
+            a_sink(CallProfile(a_target, _call_statistics(a_profiler, a_root)))
+            delivered = True
+        if not delivered:
+            report_failure(a_status, "Call profiling could not deliver statistics")
+
+
+def profile_calls[**P, R](
+    a_function: NamedFunction[P, R],
+    a_sink: Callable[[CallProfile], None],
+    *,
+    a_status: StatusSink | None = None,
+) -> Callable[P, R]:
+    """Collect cProfile call statistics around a synchronous invocation.
+
+    Args:
+        a_function: Regular synchronous function or unbound method.
+        a_sink: Callback receiving the invocation's call statistics.
+        a_status: Optional callback receiving instrumentation diagnostics.
+
+    Returns:
+        A callable preserving the original call's result and exceptions.
+    """
+    target = f"{a_function.__module__}.{a_function.__qualname__}"
+    code: object = getattr(a_function, "__code__", None)
+    root = code if isinstance(code, CodeType) else None
+
+    @wraps(a_function)
+    def profiled(*a_args: P.args, **a_kwargs: P.kwargs) -> R:
+        profiler = _start_call_profile(a_status)
+        try:
+            result = a_function(*a_args, **a_kwargs)
+        finally:
+            if profiler is not None:
+                _end_call_profile(profiler, target, root, a_sink, a_status)
+        return result
+
+    return profiled
+
+
+def _profile_descriptor(
+    a_descriptor: object, a_sink: Callable[[CallProfile], None], a_status: StatusSink | None
+) -> object | None:
+    function: object = a_descriptor
+    if type(a_descriptor) in (classmethod, staticmethod):
+        function = getattr(a_descriptor, "__func__", None)
+    replacement = None
+    if (
+        isinstance(function, FunctionType)
+        and not iscoroutinefunction(function)
+        and not isgeneratorfunction(function)
+        and not isasyncgenfunction(function)
+    ):
+        wrapped = profile_calls(function, a_sink, a_status=a_status)
+        if isinstance(a_descriptor, classmethod):
+            replacement = classmethod(wrapped)
+        elif isinstance(a_descriptor, staticmethod):
+            replacement = staticmethod(wrapped)
+        else:
+            replacement = wrapped
+    return replacement
+
+
+def profile_class[T](
+    a_class: type[T],
+    a_sink: Callable[[CallProfile], None],
+    *,
+    a_status: StatusSink | None = None,
+) -> tuple[str, type[T] | None]:
+    """Profile synchronous methods defined by a plain class in place.
+
+    Args:
+        a_class: Class with the default metaclass. Inherited methods, properties
+            and special methods other than `__init__` are left alone.
+        a_sink: Callback receiving each top-level invocation's call profile.
+        a_status: Optional callback receiving instrumentation diagnostics.
+
+    Returns:
+        A status and the original class on success.
+    """
+    msg = "success"
+    result: type[T] | None = None
+    if type(a_class) is not type:
+        msg = "Class profiling requires the default metaclass"
+    else:
+        replacements: dict[str, object] = {}
+        for name, descriptor in vars(a_class).items():
+            if name == "__init__" or not (name.startswith("__") and name.endswith("__")):
+                value = _profile_descriptor(descriptor, a_sink, a_status)
+                if value is not None:
+                    replacements[name] = value
+        try:
+            for name, value in replacements.items():
+                setattr(a_class, name, value)
+            result = a_class
+        except (TypeError, AttributeError) as error:
+            msg = f"Class profiling could not replace a method: {error}"
+    return msg, result
