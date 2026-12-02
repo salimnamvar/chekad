@@ -1,5 +1,5 @@
 @startuml
-title Passive memory snapshot — explicit object scope
+title Common recording contract — passive memory snapshot
 actor Caller
 participant "Snapshot collector" as Memory
 participant "Reachable object graph" as Graph
@@ -13,10 +13,6 @@ loop Each distinct identity in the selected graph
 end
 Memory --> Caller : status and total bytes
 opt Caller selects recording
-  Caller -> Sink : snapshot with session, capture time and lifetime-scoped target
-  note over Sink
-    No invocation or execution model applies.
-    This describes the common recording contract for snapshots.
-  end note
+  Caller -> Sink : snapshot(session, epoch time, lifetime-scoped target, bytes)
 end
 @enduml

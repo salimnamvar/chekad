@@ -3,28 +3,18 @@ title Invocation lifecycle
 [*] --> Created
 Created --> Running : regular call / await begins / first iteration step
 Created --> Closed : generator closed before first step
-Created --> Abandoned : unstarted handle discarded
-Running --> Suspended : await or yield
+Created --> Abandoned : unstarted handle discarded / mark capture incomplete
+Running --> Suspended : await or yield [nonregular execution]
 Suspended --> Running : resume, send or throw
 Running --> Returned : return or iterator exhaustion
 Running --> Raised : exception escapes
 Running --> Cancelled : cancellation escapes async execution
 Running --> Closed : generator closes during unwind
 Suspended --> Closed : close/aclose completes
-Suspended --> Abandoned : execution ends without known terminal outcome
+Suspended --> Abandoned : terminal event unavailable / mark capture incomplete
 Returned --> [*]
 Raised --> [*]
 Cancelled --> [*]
 Closed --> [*]
 Abandoned --> [*]
-note right of Suspended
-  Regular functions have no suspension transition.
-  Coroutine suspension is an await. Generators yield.
-  Async generators can await or yield.
-  Close and cancellation can run cleanup before termination.
-end note
-note right of Abandoned
-  Unknown tail or missing terminal event implies incomplete capture.
-  A measured terminal exception can still be complete.
-end note
 @enduml

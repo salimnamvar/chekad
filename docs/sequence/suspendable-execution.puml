@@ -1,13 +1,12 @@
 @startuml
-title Suspendable execution — wall and active timing contract
+title Common timing contract — suspendable execution
 actor "Host scheduler or iterator consumer" as Caller
 participant "Callable handle" as Handle
 participant "Scoped instrumentation" as Hooks
 participant "Timing collector" as Timing
 participant "Caller-owned sink" as Sink
 
-Caller -> Handle : create coroutine or iterator
-note over Handle : Creation allocates no execution interval.
+Caller -> Handle : create handle without starting an interval
 Caller -> Handle : first await or iteration step
 Handle -> Hooks : enter invocation
 Hooks -> Timing : open wall and active intervals
@@ -19,13 +18,12 @@ loop Each await or yield that suspends
   Handle -> Hooks : resume own frame
   Hooks -> Timing : open active segment
 end
-Handle -> Hooks : terminal event after cleanup
-Hooks -> Timing : finalize intervals and outcome
-Timing -> Sink : emit selected metrics with explicit completeness
-Handle --> Caller : original value, exception or cancellation
-note over Timing
-  Active intervals include same-frame work around suspension.
-  Abandonment without a terminal event leaves the tail unknown.
-  This contract covers future common-domain adapters.
-end note
+alt Terminal event observed after cleanup
+  Handle -> Hooks : terminal event
+  Hooks -> Timing : finalize intervals and outcome
+  Timing -> Sink : emit selected metrics and completeness
+  Handle --> Caller : original value, exception or cancellation
+else Handle abandoned without terminal event
+  Hooks -> Timing : mark tail unknown when abandonment is detected
+end
 @enduml

@@ -5,3 +5,5 @@ Use the dependency directions in [component model](../../docs/c4/03-components.p
 Keep the standalone PlantUML models under `docs/` aligned with each shipped behavior change and verify contracts with automated tests. Keep roadmap sequencing in GitHub issues. Keep diagram rendering optional and free of network includes.
 
 Treat unlicensed legacy source and assets as ineligible for redistribution until the rights holder grants written clearance and license compatibility is verified. Repository access and commit history do not establish rights. Review independently authored replacements and verify publication rights before release.
+
+Use C4-PlantUML macros from PlantUML's bundled standard library for C4 views and native PlantUML notation for UML and data models. Keep diagrams free of note boxes and prose callouts. Express contracts through the diagram's own elements, relationships, constraints, transition guards and messages.

@@ -11,25 +11,19 @@ entity Invocation {
   * session ID + invocation ID
   --
   target identity and execution model
-  optional parent invocation in same session
+  optional parent invocation ID {same session}
   optional terminal outcome
 }
 entity Observation {
   * session ID + sequence
   --
-  optional invocation ID
+  optional invocation ID {absent for passive snapshots}
   target and source revision/location
   execution context
   capture epoch ns, optional monotonic interval
-  metric definition, availability, typed value
+  metric definition, availability, typed value {absent when unavailable}
 }
 Session ||--o{ Invocation
 Session ||--o{ Observation
 Invocation |o--o{ Observation
-note bottom of Observation
-  Passive snapshots have no invocation. Sequence orders accepted records
-  within one writer session. Compare matching metric definitions across
-  revisions, sum line hits, and group elapsed durations by target.
-  Check completeness before comparing counts or reporting absence.
-end note
 @enduml
