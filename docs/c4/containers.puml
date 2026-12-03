@@ -6,11 +6,11 @@ title Chekad - Container Diagram: Embedded Capture and Historical Analysis
 Person(developer, "Python Developer", "Instruments and profiles Python workloads.")
 Person(analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
 
-System_Boundary(application, "Target Python Application", $descr="Runs the workload under measurement.") {
+System_Boundary(application, "Target Python Application") {
     Container_Ext(host, "Python Application Runtime", "Python process", "Runs the workload and embedded Chekad profiler in the same Python process.")
 }
 
-System_Boundary(chekad, "Chekad", $descr="Profiles execution time and memory, records measurements, and analyzes and visualizes saved profiles.") {
+System_Boundary(chekad, "Chekad") {
     Container(analysis, "Profile Analysis", "Python CLI", "Reads saved profiles independently of the target runtime and produces comparisons, trends, and reports.")
     ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
 }

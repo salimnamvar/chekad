@@ -8,7 +8,7 @@ System_Boundary(chekad, "Chekad") {
     ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
 }
 
-Container_Boundary(host, "Python Application Runtime", $descr="Runs the workload and embedded Chekad profiler in the same Python process.") {
+Container_Boundary(host, "Python Application Runtime") {
     Component(workload, "Instrumented Workload", "Python", "Developer-owned code that invokes selected profiling operations.")
     Component(instrumentation, "Embedded Profiling API", "Python", "Exposes decorators, context managers, callable execution, and explicit snapshots.")
     Component(session, "Profiling Session", "Python", "Owns capture configuration, lifecycle, and measurement output.")
