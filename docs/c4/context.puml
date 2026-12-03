@@ -1,17 +1,17 @@
 @startuml Chekad_System_Context
 !include <C4/C4_Context>
 
-title Chekad - System Context
+title Chekad - System Context Diagram
 
 Person(developer, "Python Developer", "Instruments and profiles Python workloads.")
 Person(analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
-System(chekad, "Chekad", "Profiles execution and memory, records measurements, and analyzes and visualizes saved profiles.")
+System(chekad, "Chekad", "Profiles execution time and memory, records measurements, and analyzes and visualizes saved profiles.")
 System_Ext(application, "Target Python Application", "Runs the workload under measurement.")
 
-Rel(developer, application, "Instruments and runs the workload")
+Rel(developer, application, "Runs the instrumented workload")
 Rel(developer, chekad, "Configures profiling, takes snapshots, or runs a workload under profiling")
-Rel(application, chekad, "Uses embedded instrumentation")
-Rel(chekad, application, "Runs the selected workload in application runner mode")
+Rel(application, chekad, "Uses embedded profiling")
+Rel(chekad, application, "Runs and profiles the workload in application runner mode")
 Rel(analyst, chekad, "Queries, compares, and visualizes saved profiles")
 
 SHOW_LEGEND()
