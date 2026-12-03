@@ -83,5 +83,5 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
             --title "Chekad ${GITHUB_REF_NAME#v}" \
-            --notes "[Changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md) · [Release guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/release.md)" \
+            --notes "[Changelog](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md) · [Release guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/.agent/workflows/release.md)" \
             dist/*

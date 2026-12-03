@@ -1,0 +1,18 @@
+@startuml
+left to right direction
+actor Analyst
+rectangle Chekad {
+  usecase "Retrieve committed observations" as Read
+  usecase "Check capture completeness" as Check
+  usecase "Compare compatible metric definitions" as Compare
+  usecase "Filter by target, revision and execution model" as Filter
+  usecase "Rank hotspots or estimate trends" as Summarize
+  usecase "Display or export results" as Display
+}
+Analyst --> Read
+Analyst --> Compare
+Analyst --> Summarize
+Analyst --> Display
+Read ..> Check : <<include>>
+Compare ..> Filter : <<include>>
+@enduml

@@ -1,0 +1,129 @@
+@startuml
+title Common profiling domain
+hide empty members
+class Session <<entity>> {
+  session ID
+  owner process
+  opened epoch ns
+  completeness
+}
+class Invocation <<entity>> {
+  invocation ID
+  execution model
+  outcome and completeness, when known
+  {parent belongs to the same session}
+}
+class Target <<immutable value>> {
+  kind: TargetKind
+  qualified identity
+  {containers select or aggregate executable children}
+  {lines and blocks identify code in a source revision}
+}
+class Source <<immutable value>> {
+  revision, location, line
+}
+class ObjectIdentity <<immutable value>> {
+  session ID, lifetime-scoped token
+}
+class ExecutionContext <<immutable value>> {
+  process, thread, optional task
+}
+abstract class Metric <<immutable value>> {
+  resource, kind, unit, signedness
+  attribution, collection method, detail
+}
+class TimingMetric <<immutable value>> {
+  wall: ns across execution and suspension
+  active: ns summed over resumed segments
+  suspended: ns between active segments
+  cpu: ns from a CPU clock
+  {inclusive includes nested work}
+  {exclusive subtracts child intervals in the same clock and scope}
+}
+class MemoryMetric <<immutable value>> {
+  traced current/peak, RSS, shallow/deep size: unsigned bytes
+  traced and attribute deltas: signed bytes
+  {process-wide samples retain process attribution}
+  {allocation/free events require an observing backend}
+}
+class CountMetric <<immutable value>> {
+  hits and calls: nonnegative counts
+}
+class RegularTimingObservation <<immutable value>> {
+  {regular execution, inclusive monotonic wall ns}
+  {legacy adapter captures duration; endpoints and outcome unknown}
+  {caller supplies source revision}
+}
+class PassiveSnapshot <<immutable value>> {
+  {invocation and execution model absent}
+}
+class Observation <<immutable value>> {
+  capture epoch ns
+  optional monotonic interval or sequence
+  value: Integer [0..1]
+  {value present iff measured}
+}
+enum TargetKind {
+  application
+  package
+  module
+  class
+  function
+  method
+  block
+  line
+  object
+  attribute
+}
+enum ExecutionModel {
+  regular
+  coroutine
+  generator
+  async_generator
+}
+enum Outcome {
+  returned
+  raised
+  cancelled
+  closed
+  abandoned
+}
+enum Availability {
+  measured
+  unavailable
+  unsupported
+}
+enum Detail {
+  event
+  invocation aggregate
+  snapshot
+}
+enum Attribution {
+  invocation
+  line
+  process
+  object graph
+}
+Session "1" -- "0..*" Invocation
+Session "1" -- "0..*" Observation
+Invocation "0..1 parent" <-- "0..* children" Invocation
+Invocation "0..1" <-- "0..*" Observation
+Invocation --> ExecutionModel
+Invocation --> Outcome
+Invocation --> Target
+Observation --> Target
+Observation --> ExecutionContext
+Observation --> Metric
+Observation --> Availability
+Metric --> Detail
+Metric --> Attribution
+Target --> TargetKind
+Target --> "0..1" Source
+Target --> "0..1" ObjectIdentity
+Metric <|-- TimingMetric
+Metric <|-- MemoryMetric
+Metric <|-- CountMetric
+Observation <|-- RegularTimingObservation
+Observation <|-- PassiveSnapshot
+
+@enduml

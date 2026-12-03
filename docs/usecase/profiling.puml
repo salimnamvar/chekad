@@ -1,0 +1,21 @@
+@startuml
+left to right direction
+actor Developer
+rectangle Chekad {
+  usecase "Select target and resource" as Select
+  usecase "Configure clocks, detail and sink" as Configure
+  usecase "Measure execution" as Run
+  usecase "Capture passive snapshot" as Snapshot
+  usecase "Record observations" as Record
+  usecase "Inspect instrumentation diagnostics" as Diagnose
+  usecase "Finalize recording and inspect completeness" as Finish
+}
+Developer --> Select
+Developer --> Configure
+Developer --> Run
+Developer --> Snapshot
+Developer --> Finish
+Developer --> Diagnose
+Record ..> Run : <<extend>>
+Record ..> Snapshot : <<extend>>
+@enduml

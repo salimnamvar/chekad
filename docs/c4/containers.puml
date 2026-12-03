@@ -1,0 +1,24 @@
+@startuml Chekad_Containers
+!include <C4/C4_Container>
+
+title Chekad - Container Diagram
+
+Person(python_developer, "Python Developer", "Instruments and profiles Python workloads.")
+Person(performance_analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
+System_Ext(target_application, "Target Python Application", "Runs the workload and can embed the Chekad profiling library in the same Python process.")
+
+System_Boundary(chekad, "Chekad") {
+    Container(chekad_profiler, "Chekad Profiler", "Python CLI", "Provides commands to run workloads under profiling and analyze saved profiles.")
+    ContainerDb(profile_data_store, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
+}
+
+Rel(python_developer, target_application, "Runs the instrumented workload in embedded mode", "Python entry point")
+Rel(python_developer, chekad_profiler, "Configures and runs profiling", "Command line")
+Rel(performance_analyst, chekad_profiler, "Queries, compares, and visualizes saved profiles", "Command line")
+Rel(chekad_profiler, target_application, "Runs the workload under profiling", "Python entry point")
+Rel(chekad_profiler, profile_data_store, "Writes profiling records", "DuckDB Python API")
+Rel(chekad_profiler, profile_data_store, "Reads committed observations and recording completeness", "DuckDB Python API")
+Rel(target_application, profile_data_store, "Writes profiling records in embedded mode when recording is enabled", "DuckDB Python API")
+
+SHOW_LEGEND()
+@enduml

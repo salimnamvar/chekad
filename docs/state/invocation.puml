@@ -1,0 +1,20 @@
+@startuml
+title Invocation lifecycle
+[*] --> Created
+Created --> Running : regular call / await begins / first iteration step
+Created --> Closed : generator closed before first step
+Created --> Abandoned : unstarted handle discarded / mark capture incomplete
+Running --> Suspended : await or yield [nonregular execution]
+Suspended --> Running : resume, send or throw
+Running --> Returned : return or iterator exhaustion
+Running --> Raised : exception escapes
+Running --> Cancelled : cancellation escapes async execution
+Running --> Closed : generator closes during unwind
+Suspended --> Closed : close/aclose completes
+Suspended --> Abandoned : terminal event unavailable / mark capture incomplete
+Returned --> [*]
+Raised --> [*]
+Cancelled --> [*]
+Closed --> [*]
+Abandoned --> [*]
+@enduml

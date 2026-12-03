@@ -1,0 +1,29 @@
+@startuml
+title Logical recording model
+entity Session {
+  * session ID
+  --
+  owner process
+  opened epoch ns
+  committed, rejected, completeness
+}
+entity Invocation {
+  * session ID + invocation ID
+  --
+  target identity and execution model
+  optional parent invocation ID {same session}
+  optional terminal outcome
+}
+entity Observation {
+  * session ID + sequence
+  --
+  optional invocation ID {absent for passive snapshots}
+  target and source revision/location
+  execution context
+  capture epoch ns, optional monotonic interval
+  metric definition, availability, typed value {absent when unavailable}
+}
+Session ||--o{ Invocation
+Session ||--o{ Observation
+Invocation |o--o{ Observation
+@enduml

@@ -1,0 +1,44 @@
+@startuml Chekad_Profiler_Components
+!include <C4/C4_Component>
+
+title Chekad - Component Diagram: Chekad Profiler
+
+Person(python_developer, "Python Developer", "Instruments and profiles Python workloads.")
+Person(performance_analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
+System_Ext(target_application, "Target Python Application", "Runs the workload and can embed the Chekad profiling library in the same Python process.")
+ContainerDb(profile_data_store, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
+
+Container_Boundary(chekad_profiler, "Chekad Profiler") {
+    Component(application_runner, "Application Runner", "Python CLI", "Starts and controls a target workload under profiling.")
+    Component(profiling_api, "Profiling API", "Python", "Exposes profiling operations shared by the application runner and the embeddable library.")
+    Component(profiling_session, "Profiling Session", "Python", "Owns capture scope, lifecycle, and measurement output.")
+    Component(execution_monitor, "Execution Monitor", "Python", "Binds selected targets to execution scopes and dispatches lifecycle events.")
+    Component(timing_collector, "Timing Collector", "Python", "Measures execution time and call counts at the configured scope.")
+    Component(memory_collector, "Memory Collector", "Python", "Measures memory and captures passive object or attribute snapshots.")
+    Component(duckdb_recording_adapter, "DuckDB Recording Adapter", "Python", "Buffers typed observations and owns batch persistence and finalization.")
+    Component(analysis_interface, "Analysis Interface", "Python CLI", "Accepts queries and comparison requests and presents results.")
+    Component(profile_analytics, "Profile Analytics", "Python", "Computes hotspots, distributions, and trends across compatible measurements.")
+    Component(profile_reader, "Profile Reader", "Python", "Retrieves committed observations and session completeness.")
+    Component(report_renderer, "Report Renderer", "Python", "Formats analysis results for display or export.")
+}
+
+Rel(python_developer, application_runner, "Configures and runs profiling", "Command line")
+Rel(performance_analyst, analysis_interface, "Queries, compares, and visualizes saved profiles", "Command line")
+Rel(application_runner, target_application, "Runs the workload under profiling", "Python entry point")
+Rel(application_runner, profiling_api, "Configures profiling for the selected workload")
+Rel(profiling_api, profiling_session, "Configures capture and manages scope entry and exit")
+Rel(profiling_session, execution_monitor, "Selects targets and enables execution observation")
+Rel(execution_monitor, timing_collector, "Supplies timing and call events")
+Rel(execution_monitor, memory_collector, "Supplies execution events for memory measurement")
+Rel(profiling_session, memory_collector, "Requests passive snapshots without an execution event")
+Rel(timing_collector, profiling_session, "Returns typed timing observations", "Observation callback")
+Rel(memory_collector, profiling_session, "Returns typed memory observations", "Observation callback")
+Rel(profiling_session, duckdb_recording_adapter, "Emits observations and finalizes the configured recording", "Measurement sink contract")
+Rel(duckdb_recording_adapter, profile_data_store, "Writes profiling records", "DuckDB Python API")
+Rel(analysis_interface, profile_analytics, "Requests filters, comparisons, and summaries")
+Rel(profile_analytics, profile_reader, "Queries measurements and session completeness")
+Rel(profile_reader, profile_data_store, "Reads committed observations and recording completeness", "DuckDB Python API")
+Rel(analysis_interface, report_renderer, "Requests formatted reports for display or export")
+
+SHOW_LEGEND()
+@enduml

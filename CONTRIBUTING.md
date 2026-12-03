@@ -13,4 +13,6 @@ PYTHONPATH=src scripts/environment.sh python -m chekad --help
 scripts/environment.sh scripts/distributions.sh dist
 ```
 
-Use a fresh output directory for each artifact validation run. The package runs from `src`, and distribution inspection reads archive members without installing the package. Start features from develop and submit reviewed PRs against develop. See [AGENTS.md](AGENTS.md) for engineering rules, the [branch workflow](.agent/rules/git-workflow.md), and the [release guide](docs/release.md).
+Use a fresh output directory for each artifact validation run. The package runs from `src`, and distribution inspection reads archive members without installing the package. Start features from develop and submit reviewed PRs against develop. See [AGENTS.md](AGENTS.md) for engineering rules, the [branch workflow](.agent/rules/git-workflow.md), and the [release guide](.agent/workflows/release.md).
+
+Render the system models locally with [PlantUML](https://plantuml.com/) and Graphviz. The C4 views use the [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML) macros bundled in PlantUML's standard library. With a full PlantUML JAR available, run `java -DPLANTUML_SECURITY_PROFILE=SANDBOX -jar plantuml.jar -tsvg -o /tmp/chekad-diagrams 'docs/**/*.puml'`.
