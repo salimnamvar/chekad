@@ -1,30 +1,24 @@
 @startuml Chekad_Containers
-
 !include <C4/C4_Container>
 
-title Chekad - Container Diagram
+title Chekad - Containers for Embedded Capture and Historical Analysis
 
 Person(developer, "Python Developer")
 Person(analyst, "Performance Analyst")
 
-System_Ext(application, "Python Application")
-
-System_Boundary(chekad, "Chekad") {
-
-    Container(runtime, "Chekad Runtime", "Python Library / CLI", "Instruments, measures, records, analyzes and visualizes application performance.")
-
-    ContainerDb(datastore, "Profile Data Store", "DuckDB", "Stores profiling measurements and execution metadata.")
-
+System_Boundary(application, "Target Python Application") {
+    Container_Ext(host, "Python Application Runtime", "Python process", "Executes the workload and the embedded Chekad profiler in the same process.")
 }
 
-Rel(developer, runtime, "Configures and runs profiling", "Python API / CLI")
+System_Boundary(chekad, "Chekad") {
+    Container(analysis, "Profile Analysis", "Python CLI", "Reads saved profiles independently of the target runtime and produces comparisons, trends, and reports.")
+    ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
+}
 
-Rel(analyst, runtime, "Analyzes and visualizes profiles", "Python API / CLI")
-
-Rel(application, runtime, "Uses embedded instrumentation", "Python API")
-
-Rel(runtime, datastore, "Records and retrieves profiling data", "SQL")
+Rel(developer, host, "Configures capture and runs the instrumented workload", "Python API / application entry point")
+Rel(host, datastore, "Optionally writes profile data through the embedded recorder", "DuckDB API")
+Rel(analyst, analysis, "Filters, compares, and exports saved results", "CLI")
+Rel(analysis, datastore, "Reads committed observations and session completeness", "DuckDB API")
 
 SHOW_LEGEND()
-
 @enduml
