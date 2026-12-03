@@ -8,10 +8,10 @@ Person(analyst, "Performance Analyst", "Investigates hotspots and compares perfo
 System(chekad, "Chekad", "Profiles execution time and memory, records measurements, and analyzes and visualizes saved profiles.")
 System_Ext(application, "Target Python Application", "Runs the workload under measurement.")
 
-Rel(developer, application, "Runs the instrumented workload")
-Rel(developer, chekad, "Configures profiling, takes snapshots, or runs a workload under profiling")
+Rel(developer, application, "Runs the instrumented workload in embedded mode")
+Rel(developer, chekad, "Configures and runs profiling")
 Rel(application, chekad, "Uses embedded profiling")
-Rel(chekad, application, "Runs and profiles the workload in application runner mode")
+Rel(chekad, application, "Runs the workload under profiling")
 Rel(analyst, chekad, "Queries, compares, and visualizes saved profiles")
 
 SHOW_LEGEND()

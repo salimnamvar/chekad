@@ -1,24 +1,23 @@
 @startuml Chekad_Containers
 !include <C4/C4_Container>
 
-title Chekad - Container Diagram: Embedded Capture and Historical Analysis
+title Chekad - Container Diagram
 
 Person(developer, "Python Developer", "Instruments and profiles Python workloads.")
 Person(analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
-
-System_Boundary(application, "Target Python Application") {
-    Container_Ext(host, "Python Application Runtime", "Python process", "Runs the workload and embedded Chekad profiler in the same Python process.")
-}
+System_Ext(application, "Target Python Application", "Runs the workload under measurement.")
 
 System_Boundary(chekad, "Chekad") {
-    Container(analysis, "Profile Analysis", "Python CLI", "Reads saved profiles independently of the target runtime and produces comparisons, trends, and reports.")
+    Container(profiler, "Chekad Profiler", "Python CLI application", "Runs workloads under profiling and analyzes saved profiles through separate commands.")
     ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
 }
 
-Rel_R(developer, host, "Runs the instrumented workload", "Python entry point")
-Rel(host, datastore, "Writes profiling records", "DuckDB Python API")
-Rel_R(analyst, analysis, "Queries, compares, and visualizes saved profiles", "Command line")
-Rel(analysis, datastore, "Reads committed observations and recording completeness", "DuckDB Python API")
+Rel(developer, application, "Runs the instrumented workload in embedded mode", "Python entry point")
+Rel(developer, profiler, "Configures and runs profiling", "Command line")
+Rel(analyst, profiler, "Queries, compares, and visualizes saved profiles", "Command line")
+Rel(profiler, application, "Runs the workload under profiling", "Python invocation")
+Rel(profiler, datastore, "Reads and writes profiling records", "DuckDB Python API")
+Rel(application, datastore, "Writes profiling records when Chekad is embedded and recording is enabled", "DuckDB Python API")
 
 SHOW_LEGEND()
 @enduml

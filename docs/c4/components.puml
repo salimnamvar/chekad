@@ -1,26 +1,32 @@
-@startuml Chekad_Embedded_Components
+@startuml Chekad_Profiler_Components
 !include <C4/C4_Component>
 
-title Chekad - Component Diagram: Python Application Runtime
+title Chekad - Component Diagram: Chekad Profiler
 
 Person(developer, "Python Developer", "Instruments and profiles Python workloads.")
-System_Boundary(chekad, "Chekad") {
-    ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
-}
+Person(analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
+System_Ext(application, "Target Python Application", "Runs the workload under measurement.")
+ContainerDb(datastore, "Profile Data Store", "Local DuckDB file", "Stores typed observations, session metadata, and recording completeness.")
 
-Container_Boundary(host, "Python Application Runtime") {
-    Component(workload, "Instrumented Workload", "Python", "Developer-owned code that invokes selected profiling operations.")
-    Component(instrumentation, "Embedded Profiling API", "Python", "Exposes decorators, context managers, callable execution, and explicit snapshots.")
-    Component(session, "Profiling Session", "Python", "Owns capture configuration, lifecycle, and measurement output.")
+Container_Boundary(profiler, "Chekad Profiler") {
+    Component(runner, "Application Runner", "Python CLI", "Starts and controls a target workload under profiling.")
+    Component(capture, "Profiling API", "Python", "Exposes shared capture operations used by the runner and by embedded callers through the Python package.")
+    Component(session, "Profiling Session", "Python", "Owns capture scope, lifecycle, and measurement output.")
     Component(monitor, "Execution Monitor", "Python", "Binds selected targets to execution scopes and dispatches lifecycle events.")
     Component(timing, "Timing Collector", "Python", "Measures execution time and call counts at the configured scope.")
     Component(memory, "Memory Collector", "Python", "Measures memory and captures passive object or attribute snapshots.")
     Component(recorder, "DuckDB Recording Adapter", "Python", "Buffers typed observations and owns batch persistence and finalization.")
+    Component(analysis, "Analysis Interface", "Python CLI", "Accepts queries and comparison requests and presents results.")
+    Component(analytics, "Profile Analytics", "Python", "Computes hotspots, distributions, and trends across compatible measurements.")
+    Component(reader, "Profile Reader", "Python", "Retrieves committed observations and session completeness.")
+    Component(reports, "Report Renderer", "Python", "Formats analysis results for display or export.")
 }
 
-Rel_R(developer, workload, "Runs the instrumented workload", "Python entry point")
-Rel(workload, instrumentation, "Uses embedded profiling to select scopes and capture snapshots", "In-process Python calls")
-Rel(instrumentation, session, "Configures capture and manages scope entry and exit")
+Rel(developer, runner, "Configures and runs profiling", "Command line")
+Rel(analyst, analysis, "Queries, compares, and visualizes saved profiles", "Command line")
+Rel(runner, application, "Runs the workload under profiling", "Python invocation")
+Rel(runner, capture, "Configures profiling for the selected workload")
+Rel(capture, session, "Configures capture and manages scope entry and exit")
 Rel(session, monitor, "Selects targets and enables execution observation")
 Rel(monitor, timing, "Supplies timing and call events")
 Rel(monitor, memory, "Supplies execution events for memory measurement")
@@ -29,6 +35,10 @@ Rel(timing, session, "Returns typed timing observations", "Observation callback"
 Rel(memory, session, "Returns typed memory observations", "Observation callback")
 Rel(session, recorder, "Emits observations and finalizes the configured recording", "Measurement sink contract")
 Rel(recorder, datastore, "Writes profiling records", "DuckDB Python API")
+Rel(analysis, analytics, "Requests filters, comparisons, and summaries")
+Rel(analytics, reader, "Queries measurements and session completeness")
+Rel(reader, datastore, "Reads committed observations and recording completeness", "DuckDB Python API")
+Rel(analysis, reports, "Formats analysis results for display or export")
 
 SHOW_LEGEND()
 @enduml
