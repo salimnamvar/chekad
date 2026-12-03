@@ -3,16 +3,16 @@
 
 title Chekad - System Context Diagram
 
-Person(developer, "Python Developer", "Instruments and profiles Python workloads.")
-Person(analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
+Person(python_developer, "Python Developer", "Instruments and profiles Python workloads.")
+Person(performance_analyst, "Performance Analyst", "Investigates hotspots and compares performance across runs.")
 System(chekad, "Chekad", "Profiles execution time and memory, records measurements, and analyzes and visualizes saved profiles.")
-System_Ext(application, "Target Python Application", "Runs the workload under measurement.")
+System_Ext(target_application, "Target Python Application", "Runs the workload and can embed the Chekad profiling library in the same Python process.")
 
-Rel(developer, application, "Runs the instrumented workload in embedded mode")
-Rel(developer, chekad, "Configures and runs profiling")
-Rel(application, chekad, "Uses embedded profiling")
-Rel(chekad, application, "Runs the workload under profiling")
-Rel(analyst, chekad, "Queries, compares, and visualizes saved profiles")
+Rel(python_developer, target_application, "Runs the instrumented workload in embedded mode")
+Rel(python_developer, chekad, "Configures and runs profiling")
+Rel(target_application, chekad, "Embeds the Chekad profiling library")
+Rel(chekad, target_application, "Runs the workload under profiling")
+Rel(performance_analyst, chekad, "Queries, compares, and visualizes saved profiles")
 
 SHOW_LEGEND()
 @enduml
